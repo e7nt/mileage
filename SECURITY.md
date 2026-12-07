@@ -11,13 +11,17 @@ what it does with them.
 | Claude Code OAuth token (imported account) | **Not stored.** Read from Claude Code's own Keychain item or `~/.claude/.credentials.json` at poll time |
 | Codex OAuth token (imported account) | **Not stored.** Read from `~/.codex/auth.json` at poll time |
 
-Account *metadata* — which accounts exist, what you named them, the email a provider reported —
-is plain JSON at `~/Library/Application Support/Mileage/accounts.json`. No secret ever enters
-that file; there is a test asserting exactly that. Removing an account deletes its Keychain item
-in the same operation, so no orphaned secrets are left behind.
+Account metadata, including names and provider-reported email addresses, is plain JSON at
+`~/Library/Application Support/Mileage/accounts.json`. Tokens and API keys are excluded from
+that file. Display preferences are stored in UserDefaults.
 
-Nothing is written to disk in plaintext. Nothing is logged. Tokens exist in memory only for the
-duration of a request.
+Removing an account deletes its stored secret before removing its metadata. Imported CLI
+credentials stay in their original store; removing their Mileage row does not delete them.
+The app's uninstall command leaves account data and Keychain secrets available for a reinstall.
+
+Mileage keeps its owned secrets in memory after reading the bundled Keychain item, so polling
+does not repeatedly request access. Cached secrets can remain in memory for the app's lifetime.
+The `--once` diagnostic prints account names and readings, which can include email addresses.
 
 ## OAuth scopes
 
@@ -45,20 +49,23 @@ declines to refresh credentials it does not own. Credentials are re-read on ever
 the CLI keeps them current through normal use — and an expired token surfaces as a prompt to run
 the CLI once.
 
-When multi-account support lands, added accounts will have their own independent OAuth grants
-that mileage owns and may safely refresh. Imported CLI accounts will keep the read-only rule.
+Accounts added directly to Mileage have independent OAuth grants that Mileage owns and may
+refresh. Imported CLI accounts keep the read-only rule.
 
 ## Network
 
-The only hosts contacted are:
+Usage requests go to `api.anthropic.com`, `chatgpt.com`, `api.deepseek.com` and `openrouter.ai`.
+Requests include the credentials needed to authenticate with the selected provider.
 
-- `api.anthropic.com`
-- `chatgpt.com`
-- `api.deepseek.com`
-- `openrouter.ai`
+Direct sign-in also uses `claude.ai` and `console.anthropic.com` for Claude, or
+`auth.openai.com` for Codex. Browser sign-in can follow the provider's login redirects.
 
-No telemetry, analytics, crash reporting, or update pings beyond an explicit user-initiated
-update check. Your usage numbers never leave your machine.
+Explicit install, update and uninstall commands fetch the hosted script from
+`mileage.e7nt.com`. Installation and upgrades also download release artifacts from GitHub
+and its download hosts. There is no background update check.
+
+Mileage has no telemetry, analytics or crash reporting. It does not upload usage readings
+to a separate Mileage service.
 
 ## Undocumented endpoints
 

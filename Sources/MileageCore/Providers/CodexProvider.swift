@@ -64,7 +64,7 @@ public struct CodexProvider: UsageProvider {
         }
 
         if let credits = payload.credits, credits.unlimited != true,
-           let balance = credits.balance.flatMap { Decimal(string: $0) }, balance > 0
+           let balance = credits.balance.flatMap({ Decimal(string: $0) }), balance > 0
         {
             gauges.append(QuotaGauge(label: "credits", kind: .currency(amount: balance, code: "USD")))
         }
