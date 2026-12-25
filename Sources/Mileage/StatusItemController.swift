@@ -22,16 +22,6 @@ final class StatusItemController {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(
-            rootView: PopoverView(
-                store: store,
-                openAccounts: { [weak self] in
-                    self?.popover.performClose(nil)
-                    self?.accountsWindow.show()
-                }
-            )
-        )
-
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover)
 
@@ -149,6 +139,20 @@ final class StatusItemController {
             return
         }
         guard let button = statusItem.button else { return }
+        // The first poll can add several quota rows. Measure the current rows on open
+        // and keep AppKit informed if a provider finishes while the popover is visible.
+        let host = NSHostingController(
+            rootView: PopoverView(
+                store: store,
+                openAccounts: { [weak self] in
+                    self?.popover.performClose(nil)
+                    self?.accountsWindow.show()
+                }
+            )
+        )
+        host.sizingOptions = [.standardBounds, .preferredContentSize]
+        popover.contentViewController = host
+        popover.contentSize = host.view.fittingSize
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         // Without this the popover opens behind other apps' windows.
         popover.contentViewController?.view.window?.makeKey()
