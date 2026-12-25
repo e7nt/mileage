@@ -60,7 +60,7 @@ public extension UsageSnapshot {
         case .antigravity:
             return "The Antigravity CLI reports quota windows only. It doesn’t include a free reset count."
         case .grok where isDesktopCache:
-            return "Grok Bot’s desktop reading only includes weekly usage. Mileage checks for free resets when you sign in to a compatible Grok CLI."
+            return "The cached Grok Bot reading only includes weekly usage. Mileage checks for free resets when live access resumes."
         case .grok:
             return "Grok returned your usage without a reset balance. Mileage will check again on the next refresh."
         case .claude, .codex:

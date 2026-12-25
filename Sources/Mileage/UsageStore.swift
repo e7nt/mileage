@@ -242,8 +242,8 @@ final class UsageStore {
     /// interval; credit balances barely move.
     private func baseInterval(_ provider: ProviderID) -> TimeInterval {
         switch provider {
-        case .claude, .antigravity: 300
-        case .codex, .grok: 180
+        case .claude, .antigravity, .grok: 300
+        case .codex: 180
         case .deepseek, .openrouter: 900
         }
     }
@@ -264,7 +264,8 @@ final class UsageStore {
                 backoff = 0
             }
 
-            let delay = backoff > 0 ? backoff : jittered(baseInterval(provider))
+            let interval = baseInterval(provider)
+            let delay = backoff > 0 ? backoff : (provider == .grok ? interval : jittered(interval))
             try? await Task.sleep(for: .seconds(delay))
         }
     }
@@ -293,7 +294,12 @@ final class UsageStore {
         if let account = accountStore.account(id), account.provider == .claude, account.source == .cli {
             LocalCLICredentials.forgetCachedKeychainRead()
         }
-        Task { _ = await refresh(id) }
+        Task {
+            if accountStore.account(id)?.provider == .grok {
+                await (providers[.grok] as? GrokProvider)?.retryPermission()
+            }
+            _ = await refresh(id)
+        }
     }
 
     func refreshAllNow() {

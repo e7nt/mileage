@@ -36,6 +36,8 @@ struct AccountStoreTests {
         #expect(try reloaded.adoptCLIAccounts(providers: [.grok], home: home).isEmpty)
         #expect(reloaded.accounts == [account])
         #expect(try reloaded.tokens(for: account.id) == nil)
+        #expect(try LocalCLICredentials.grok(home: home).credential == .grokDesktop)
+        try Data(#"{"signedIn":false}"#.utf8).write(to: desktop.root.appending(path: "desktop-status.json"))
         #expect(try LocalCLICredentials.grok(home: home).credential == .oauth(accessToken: "fake-secret", accountID: nil))
     }
 

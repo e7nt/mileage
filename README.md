@@ -15,7 +15,7 @@ Track multiple accounts and local Antigravity and Grok sign-ins. Click the menu 
 its scheduled refresh and the last update.
 
 Mileage checks for **free resets** automatically when you connect a Claude Code,
-Codex or compatible Grok CLI account and on each usage refresh. If the provider reports banked resets,
+Codex or compatible Grok account and on each usage refresh. If the provider reports banked resets,
 click the count to see expiry dates in your local time. A warning appears
 within 48 hours of expiry. **Not usable now** means the provider still counts the reset but won’t apply it yet.
 
@@ -43,7 +43,7 @@ but are not available yet. [Read the installer](site/install.sh).
 ## Connect your accounts
 
 If you already use Claude Code, Codex, Antigravity or Grok Bot on this Mac, Mileage detects their existing
-sign-ins. macOS may ask permission to read Claude Code's saved credential.
+sign-ins. macOS may ask permission to read the Claude Code or agent login in Keychain.
 
 Mileage opens setup on first launch if it finds no accounts. You can reopen it
 from **Manage Accounts…** in the popover. Click **Add…** on an empty provider card
@@ -55,17 +55,21 @@ choose **Manage → Add Account…** to add another.
 | Claude Code | Open Anthropic sign-in, then paste the `code#state` value back into Mileage. Give each account a name so you can tell them apart. |
 | Codex | Choose **Sign In…** to open ChatGPT. Your browser returns to Mileage automatically. Close any running `codex login` first. |
 | Antigravity | Sign in with `agy`. Mileage automatically reads the weekly and five-hour limits for each model group from `agy usage --json`. |
-| Grok Bot | Sign in to Grok Bot for weekly usage. Mileage checks for a compatible personal [Grok CLI](https://docs.grok.com/build/overview) sign-in for reset details. |
+| Grok Bot | Sign in to Grok Bot and the agent CLI with the same personal account. Allow Mileage to read `cursor-access-token` if macOS asks. |
 | DeepSeek | Paste a key from [DeepSeek](https://platform.deepseek.com/api_keys). |
 | OpenRouter | Paste a key from [OpenRouter](https://openrouter.ai/settings/keys) that can read your credits. |
 
 Antigravity reports scheduled renewals for some windows. The CLI did not report a free reset inventory in testing.
 
-Mileage follows one Grok sign-in on this Mac. A supported CLI login takes priority.
-The desktop reading updates when Grok Bot refreshes its usage cache, including when
-you open **Settings → Usage**. The timestamp shows the age of Grok Bot’s reading.
-After 15 minutes, Mileage shows a reminder to open that screen and then click
-**Refresh** in Mileage.
+Mileage checks Grok Bot weekly usage and free resets every five minutes, even
+when Grok Bot is closed. The `agent` sign-in must match the active desktop account.
+If Keychain access was denied, click **Refresh** in Mileage to try again.
+A compatible personal [Grok CLI](https://docs.grok.com/build/overview) login also
+works on its own, or as a fallback if Mileage can match the accounts.
+
+If live access fails, Mileage shows the last valid Grok Bot desktop reading
+as **cached**, with its original age. The cache only includes weekly usage.
+Open **Settings → Usage** in Grok Bot to update that fallback if needed.
 
 Mileage checks API keys before saving them. Choose **Manage** to edit an account
 or select it for removal.

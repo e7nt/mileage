@@ -105,6 +105,7 @@ public struct UsageSnapshot: Sendable, Equatable {
     /// Some providers report an aggregate without identifying which individual grants apply.
     public let applicableResetCount: Int?
     public let isDesktopCache: Bool
+    public let cacheNotice: String?
 
     public func needsCacheRefresh(at now: Date) -> Bool {
         isDesktopCache && now.timeIntervalSince(fetchedAt) >= 15 * 60
@@ -118,7 +119,8 @@ public struct UsageSnapshot: Sendable, Equatable {
         resetGrants: [UsageResetGrant] = [],
         resetInventoryKnown: Bool? = nil,
         applicableResetCount: Int? = nil,
-        isDesktopCache: Bool = false
+        isDesktopCache: Bool = false,
+        cacheNotice: String? = nil
     ) {
         self.gauges = gauges
         self.fetchedAt = fetchedAt
@@ -128,6 +130,7 @@ public struct UsageSnapshot: Sendable, Equatable {
         self.resetInventoryKnown = resetInventoryKnown
         self.applicableResetCount = applicableResetCount
         self.isDesktopCache = isDesktopCache
+        self.cacheNotice = cacheNotice
     }
 
     public var primaryGauge: QuotaGauge? {
@@ -152,7 +155,7 @@ public enum ProviderCredential: Sendable, Equatable {
     case oauth(accessToken: String, accountID: String?)
     /// A long-lived platform API key.
     case apiKey(String)
-    /// Local Grok Bot usage without a network credential.
+    /// Resolve the active Grok Bot account during the background poll.
     case grokDesktop
     case antigravityCLI
 }

@@ -63,7 +63,7 @@ struct ProviderSheet: View {
             } else {
                 Text(provider == .antigravity
                      ? "Mileage reads your local agy usage report. Antigravity reports quota windows only."
-                     : "Mileage follows your local Grok sign-in. The CLI takes priority for reset details.")
+                     : "Mileage checks Grok Bot every five minutes. A matching agent sign-in enables live usage and reset details.")
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 18)
             }

@@ -5,14 +5,61 @@ public struct GrokProvider: UsageProvider {
     private let http: HTTPFetching
     private let desktop: GrokDesktop
 
-    public init(http: HTTPFetching = URLSessionHTTPClient(session: URLSession(configuration: .ephemeral)),
-                home: URL = FileManager.default.homeDirectoryForCurrentUser) {
-        self.http = http
+    private let login: GrokAgentLogin?
+    private let readToken: @Sendable () async throws -> String?
+
+    public init(http: HTTPFetching? = nil, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+        self.http = http ?? URLSessionHTTPClient(session: URLSession(
+            configuration: .ephemeral, delegate: GrokSessionDelegate(), delegateQueue: nil
+        ))
         desktop = GrokDesktop(home: home)
+        let login = home == FileManager.default.homeDirectoryForCurrentUser ? GrokAgentLogin() : nil
+        self.login = login
+        readToken = { try await login?.read() }
     }
 
+    init(http: HTTPFetching, home: URL, readToken: @escaping @Sendable () async throws -> String?) {
+        self.http = http
+        desktop = GrokDesktop(home: home)
+        login = nil
+        self.readToken = readToken
+    }
+
+    public func retryPermission() async { await login?.retryPermission() }
+
     public func fetch(credential: ProviderCredential) async throws -> UsageSnapshot {
-        if credential == .grokDesktop { return try desktop.snapshot(now: Date()) }
+        guard credential == .grokDesktop else { return try await billing(credential) }
+        guard let slot = desktop.personalSlot else { return try desktop.snapshot(now: Date()) }
+
+        let notice: String
+        do {
+            guard let token = try await readToken() else { throw GrokAgentLogin.Failure.unavailable }
+            try GrokAgentLogin.check(token, slot: slot, now: Date())
+            try Task.checkCancellation()
+            guard desktop.personalSlot == slot else { throw GrokAgentLogin.Failure.changed }
+            let usage = try await GrokDashboard(http: http).fetch(token: token)
+            try Task.checkCancellation()
+            guard desktop.personalSlot == slot else { throw GrokAgentLogin.Failure.changed }
+            return usage
+        } catch let failure as GrokAgentLogin.Failure {
+            notice = failure.rawValue
+        } catch ProviderError.unauthorized {
+            notice = "Grok Bot rejected the agent login. Check your sign-in with agent status."
+        } catch {
+            notice = "Live Grok Bot usage is unavailable. Mileage will retry automatically."
+        }
+        try Task.checkCancellation()
+        // A different CLI can use a different identity. Never combine its resets with desktop usage.
+        if desktop.personalSlot == slot, let cli = LocalCLICredentials.grokCLI(home: desktop.home),
+           case .oauth(let token, nil) = cli.credential, JWT.claims(from: token)?["sub"] as? String == slot,
+           let usage = try? await billing(cli.credential), desktop.personalSlot == slot {
+            return usage
+        }
+        try Task.checkCancellation()
+        return try desktop.snapshot(now: Date(), notice: notice)
+    }
+
+    private func billing(_ credential: ProviderCredential) async throws -> UsageSnapshot {
         guard case let .oauth(token, nil) = credential else {
             throw ProviderError.missingCredentials("Sign in with a personal Grok account.")
         }

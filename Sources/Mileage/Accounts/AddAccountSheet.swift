@@ -81,7 +81,7 @@ struct AddAccountSheet: View {
             Text("Install the Antigravity CLI, then run agy in Terminal to sign in. Mileage reads the five-hour and weekly limits automatically.")
             Text("Waiting for Antigravity…").foregroundStyle(.secondary).padding(.top, 12)
         case .grok:
-            Text("Sign in to Grok Bot on this Mac to see weekly usage. For reset counts and expiry dates, sign in to the Grok CLI with grok login.")
+            Text("Sign in to Grok Bot. With the same account in agent, Mileage checks usage and free resets automatically. Allow Keychain access if asked.")
             Link("Grok CLI setup", destination: URL(string: "https://docs.grok.com/build/overview")!)
             Text("Waiting for a local sign-in…").foregroundStyle(.secondary).padding(.top, 12)
         case .deepseek, .openrouter:

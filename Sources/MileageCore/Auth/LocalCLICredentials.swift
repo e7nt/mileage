@@ -215,13 +215,14 @@ public enum LocalCLICredentials {
         case denied(OSStatus)
     }
 
-    static func keychainSecret(service: String) -> KeychainRead {
-        let query: [String: Any] = [
+    static func keychainSecret(service: String, account: String? = nil) -> KeychainRead {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
+        if let account { query[kSecAttrAccount as String] = account }
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
 
@@ -237,7 +238,7 @@ public enum LocalCLICredentials {
     }
 }
 
-/// Minimal unverified JWT claim reader. Used only to put a friendly name on an account —
+/// Minimal unverified JWT claim reader. Used only to label or match a local account —
 /// never for authorization decisions, so no signature check is needed.
 enum JWT {
     static func email(from token: String) -> String? {

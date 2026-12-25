@@ -55,7 +55,7 @@ CLI remain read-only. Mileage may refresh only the sign-ins it owns. See
 | Claude Code | `api.anthropic.com/api/oauth/usage` | 5 minutes |
 | Codex | `chatgpt.com/backend-api/wham/usage` | 3 minutes |
 | Antigravity | `~/.local/bin/agy usage --json` | 5 minutes |
-| Grok Bot | Local weekly usage cache or `cli-chat-proxy.grok.com/v1/billing?format=credits` | 3 minutes |
+| Grok Bot | `api2.cursor.sh/aiserver.v1.DashboardService/GetSandUsageStatus`, compatible Grok CLI billing or desktop cache | 5 minutes |
 | DeepSeek | `api.deepseek.com/user/balance` | 15 minutes |
 | OpenRouter | `openrouter.ai/api/v1/credits` | 15 minutes |
 
@@ -70,7 +70,13 @@ CLI remain read-only. Mileage may refresh only the sign-ins it owns. See
   program is present, each active reset grant supplies `resets_left` and optionally
   `ends_at`. Recurring benefits and scheduled window renewals are separate.
   A null or missing program supplies no banked balance.
-- Grok Bot desktop reports a weekly percentage and window end. Check the signed-in
+- Grok Bot uses the matching agent CLI access token to read a personal weekly
+  percentage and window end. When the status omits the count or reports a
+  positive count, read `ListSandBankedResets` for individual expiry dates.
+  An explicit zero skips the extra request. If details fail, retain any known
+  count. Reject mismatched subjects and discard results after an account switch.
+  Try personal Grok CLI billing only for the same subject or a standalone CLI login.
+  For the desktop cache fallback, check the signed-in
   status, account slot, team, cache expiry and window end before displaying it.
   Grok Bot 1.15.0 uses both legacy `.blob` and keyed `.kblob` files.
   A compatible personal Grok CLI login uses the billing proxy and a separate
@@ -92,7 +98,7 @@ and OpenRouter use their balance/credit APIs. Provider tests use captured respon
 with identifying data replaced. Update a fixture when a response format changes,
 then check the parser against it.
 
-Poll intervals vary by up to 20% to spread requests out. Temporary failures use
+Except for Grok Bot, poll intervals vary by up to 20% to spread requests out. Temporary failures use
 exponential backoff, normally capped at an hour; a longer provider `Retry-After`
 value takes precedence. Manual refresh is limited to once per account per 30 seconds.
 

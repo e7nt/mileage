@@ -195,12 +195,18 @@ private struct AccountRow: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if state.isRefreshing, state.snapshot == nil, state.account.provider == .grok {
+                Text("Checking Grok Bot. If macOS asks, allow access to the agent login for live usage.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let snapshot = state.snapshot {
                 ForEach(snapshot.gauges) { gauge in
                     GaugeRow(gauge: gauge, now: now)
                 }
                 if snapshot.needsCacheRefresh(at: now) {
-                    Label("Open Settings → Usage in Grok Bot, then click Refresh here.",
+                    Label(snapshot.cacheNotice ?? "Grok Bot’s weekly reading is cached. Open Settings → Usage to update it.",
                           systemImage: "clock.arrow.circlepath")
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)

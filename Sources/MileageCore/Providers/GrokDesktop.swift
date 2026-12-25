@@ -3,9 +3,11 @@ import Foundation
 
 /// Grok Bot's local status and weekly usage cache. Only read the active account's entry.
 struct GrokDesktop {
+    let home: URL
     let root: URL
 
     init(home: URL) {
+        self.home = home
         root = home.appending(path: "Library/Application Support/Grok Bot")
     }
 
@@ -15,35 +17,52 @@ struct GrokDesktop {
         return (try? JSONDecoder().decode(Status.self, from: data))?.signedIn == true
     }
 
-    func snapshot(now: Date) throws -> UsageSnapshot {
+    var activeSlot: String? {
         struct Slot: Decodable { let value: String }
-        struct Cache: Decodable {
-            struct Value: Decodable {
-                struct Reading: Decodable {
-                    struct Usage: Decodable {
-                        let percentUsed: Double
-                        let nextResetMs: Double
-                        let hasNonZeroIncludedLimit: Bool
-                        let unifiedPlanName: String?
-                        let readForTeamId: String?
-                    }
-                    let usage: Usage
-                    let readAtMs: Double
-                }
-                let kind: String
-                let selectedTeamId: String?
-                let reading: Reading
-                let expiresAtMs: Double
-            }
-            let value: Value
-        }
-
-        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))
         guard signedIn, let slot = read(Slot.self, key: "sand.client.slice.client-meta.account-slot")?.value,
-              !slot.isEmpty, let id = slot.addingPercentEncoding(withAllowedCharacters: unreserved),
-              let value = read(Cache.self, key: "sand.client.slice.account.\(id).weekly-usage.cache")?.value,
+              !slot.isEmpty else { return nil }
+        return slot
+    }
+
+    private struct Cache: Decodable {
+        struct Value: Decodable {
+            struct Reading: Decodable {
+                struct Usage: Decodable {
+                    let percentUsed: Double
+                    let nextResetMs: Double
+                    let hasNonZeroIncludedLimit: Bool
+                    let unifiedPlanName: String?
+                    let readForTeamId: String?
+                }
+                let usage: Usage
+                let readAtMs: Double
+            }
+            let kind: String
+            let selectedTeamId: String?
+            let reading: Reading
+            let expiresAtMs: Double
+        }
+        let value: Value
+    }
+
+    private func cache(slot: String) -> Cache.Value? {
+        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))
+        guard let id = slot.addingPercentEncoding(withAllowedCharacters: unreserved) else { return nil }
+        return read(Cache.self, key: "sand.client.slice.account.\(id).weekly-usage.cache")?.value
+    }
+
+    var personalSlot: String? {
+        guard let slot = activeSlot else { return nil }
+        if let value = cache(slot: slot), value.selectedTeamId != nil || value.reading.usage.readForTeamId != nil {
+            return nil
+        }
+        return slot
+    }
+
+    func snapshot(now: Date, notice: String? = nil) throws -> UsageSnapshot {
+        guard let slot = activeSlot, let value = cache(slot: slot),
               value.kind == "present", value.expiresAtMs > now.timeIntervalSince1970 * 1000 else {
-            throw ProviderError.missingCredentials("Open Grok Bot → Settings → Usage to refresh the weekly reading.")
+            throw ProviderError.missingCredentials(notice ?? "No current Grok Bot reading. Open Settings → Usage in Grok Bot.")
         }
         let usage = value.reading.usage
         let end = Date(timeIntervalSince1970: usage.nextResetMs / 1000)
@@ -55,7 +74,7 @@ struct GrokDesktop {
         return UsageSnapshot(
             gauges: [QuotaGauge(label: "weekly", kind: .percentUsed(usage.percentUsed), resetsAt: end, isPrimary: true)],
             fetchedAt: readAt, planLabel: usage.unifiedPlanName, accountLabel: "Grok Bot desktop",
-            resetInventoryKnown: false, isDesktopCache: true
+            resetInventoryKnown: false, isDesktopCache: true, cacheNotice: notice
         )
     }
 

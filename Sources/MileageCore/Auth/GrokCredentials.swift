@@ -1,17 +1,19 @@
 import Foundation
 
 public extension LocalCLICredentials {
-    /// Prefer one unambiguous personal Grok CLI sign-in. A desktop reading stands alone.
-    /// It must never be paired with reset grants from a potentially different CLI account.
+    /// Anchor live and fallback readings to the same desktop account when available.
     static func grok(home: URL = FileManager.default.homeDirectoryForCurrentUser) throws -> Discovered {
+        if GrokDesktop(home: home).signedIn {
+            return Discovered(provider: .grok, credential: .grokDesktop, label: "Grok Bot desktop", expiresAt: nil)
+        }
+        if let cli = grokCLI(home: home) { return cli }
+        throw ProviderError.missingCredentials("Sign in to Grok Bot or run grok login on this Mac.")
+    }
+
+    internal static func grokCLI(home: URL) -> Discovered? {
         let file = home.appending(path: ".grok/auth.json")
-        if let data = try? Data(contentsOf: file), let cli = grokLogin(data), !cli.isExpired {
-            return cli
-        }
-        guard GrokDesktop(home: home).signedIn else {
-            throw ProviderError.missingCredentials("Sign in to Grok Bot or run grok login on this Mac.")
-        }
-        return Discovered(provider: .grok, credential: .grokDesktop, label: "Grok Bot desktop", expiresAt: nil)
+        guard let data = try? Data(contentsOf: file), let cli = grokLogin(data), !cli.isExpired else { return nil }
+        return cli
     }
 
     private static func grokLogin(_ data: Data) -> Discovered? {
