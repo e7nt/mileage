@@ -101,20 +101,27 @@ public final class AccountStore {
             else { continue }
 
             // A provider that is simply not signed in is an expected outcome, not an error.
-            let discovered: LocalCLICredentials.Discovered?
+            let label: String?
             switch provider {
-            case .claude: discovered = try? LocalCLICredentials.claude(home: home)
-            case .codex: discovered = try? LocalCLICredentials.codex(home: home)
-            case .antigravity: discovered = try? LocalCLICredentials.antigravity(home: home)
-            case .grok: discovered = try? LocalCLICredentials.grok(home: home)
-            case .deepseek, .openrouter: discovered = nil
+            case .claude:
+                guard LocalCLICredentials.hasClaudeLogin(home: home) else { continue }
+                label = nil
+            case .codex:
+                guard let login = try? LocalCLICredentials.codex(home: home) else { continue }
+                label = login.label
+            case .antigravity:
+                guard let login = try? LocalCLICredentials.antigravity(home: home) else { continue }
+                label = login.label
+            case .grok:
+                guard let login = try? LocalCLICredentials.grok(home: home) else { continue }
+                label = login.label
+            case .deepseek, .openrouter: continue
             }
-            guard let discovered else { continue }
 
             adopted.append(Account(
                 provider: provider,
                 source: .cli,
-                detectedLabel: discovered.label,
+                detectedLabel: label,
                 sortIndex: nextSortIndex(for: provider)
             ))
         }

@@ -119,7 +119,7 @@ struct ProviderSheet: View {
             if let snapshot = state.snapshot {
                 TimelineView(.everyMinute) { _ in
                     let now = Date()
-                    ResetDetails(grants: snapshot.activeResets(at: now), now: now)
+                    ResetDetails(snapshot: snapshot, now: now)
                 }
             }
             Button {

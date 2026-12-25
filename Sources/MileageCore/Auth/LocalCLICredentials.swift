@@ -25,6 +25,29 @@ public enum LocalCLICredentials {
 
     // MARK: - Claude
 
+    /// Discovery runs on the main thread. Request metadata only and leave any
+    /// interactive secret read to the background poll for this account.
+    static func hasClaudeLogin(home: URL) -> Bool {
+        let file = home.appending(path: ".claude/.credentials.json")
+        if let data = try? Data(contentsOf: file), parseClaude(data) != nil { return true }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: claudeService,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var attributes: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &attributes) == errSecSuccess
+    }
+
+    static func readClaudeLogin() async throws -> Discovered {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(with: Result { try claude() })
+            }
+        }
+    }
+
     /// Claude Code stores its OAuth grant in the login Keychain on some installs and in
     /// `~/.claude/.credentials.json` on others — and a machine can easily have both, with the
     /// file left behind stale from an older install. Preferring either one unconditionally
@@ -131,7 +154,8 @@ public enum LocalCLICredentials {
     /// which discards any "Always Allow". Reading it on every poll meant a prompt every few
     /// minutes, so the read is cached while its token is live, and otherwise repeated at most
     /// every half hour unless the user explicitly asks for a refresh.
-    static let claudeKeychainCache = KeychainCache(service: "Claude Code-credentials")
+    private static let claudeService = "Claude Code-credentials"
+    static let claudeKeychainCache = KeychainCache(service: claudeService)
 
     /// The provider rejected the cached Claude token, so the next read after the throttle window
     /// goes back to the Keychain even though the token has not reached its expiry.

@@ -55,7 +55,7 @@ struct GrokDesktop {
         return UsageSnapshot(
             gauges: [QuotaGauge(label: "weekly", kind: .percentUsed(usage.percentUsed), resetsAt: end, isPrimary: true)],
             fetchedAt: readAt, planLabel: usage.unifiedPlanName, accountLabel: "Grok Bot desktop",
-            resetInventoryKnown: false
+            resetInventoryKnown: false, isDesktopCache: true
         )
     }
 

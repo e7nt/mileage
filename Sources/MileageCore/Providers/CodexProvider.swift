@@ -51,7 +51,9 @@ public struct CodexProvider: UsageProvider {
         return UsageSnapshot(
             gauges: usage.gauges, fetchedAt: usage.fetchedAt,
             planLabel: usage.planLabel, accountLabel: usage.accountLabel,
-            resetGrants: inventory.grants(summary: summary)
+            resetGrants: inventory.grants(summary: summary),
+            resetInventoryKnown: true,
+            applicableResetCount: inventory.available_count == summary.count ? usage.applicableResetCount : nil
         )
     }
 
@@ -98,7 +100,9 @@ public struct CodexProvider: UsageProvider {
             fetchedAt: now,
             planLabel: payload.plan_type,
             accountLabel: payload.email,
-            resetGrants: count > 0 ? [UsageResetGrant(count: count, usableNow: usableNow)] : []
+            resetGrants: count > 0 ? [UsageResetGrant(count: count, usableNow: usableNow)] : [],
+            resetInventoryKnown: (summary?.available_count ?? -1) >= 0,
+            applicableResetCount: summary?.applicable_available_count
         )
     }
 

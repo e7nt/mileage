@@ -4,7 +4,7 @@ import SwiftUI
 
 struct PopoverView: View {
     let store: UsageStore
-    let openAccounts: () -> Void
+    let openAccounts: (ProviderID?) -> Void
 
     var body: some View {
         // Read the actual time on open. The scheduled tick can be nearly a minute old.
@@ -50,7 +50,7 @@ struct PopoverView: View {
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
-            Button("Manage Accounts…", action: openAccounts)
+            Button("Manage Accounts…") { openAccounts(nil) }
         }
         .buttonStyle(FooterButtonStyle())
         .padding(.horizontal, 9)
@@ -100,7 +100,7 @@ private struct ProviderSection: View {
     let provider: ProviderID
     let states: [UsageStore.AccountState]
     let now: Date
-    let openAccounts: () -> Void
+    let openAccounts: (ProviderID?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -108,7 +108,8 @@ private struct ProviderSection: View {
                 HStack {
                     heading
                     Spacer()
-                    Button("Add…", action: openAccounts)
+                    Button("Add…") { openAccounts(provider) }
+                        .accessibilityLabel("Add \(provider.displayName)")
                         .buttonStyle(.link)
                         .font(.system(size: 11))
                 }
@@ -166,28 +167,44 @@ private struct AccountRow: View {
                 }
                 .frame(width: UsageColumns.label - UsageColumns.headerGap, alignment: .leading)
                 if let snapshot = state.snapshot {
-                    let grants = snapshot.activeResets(at: now)
-                    if grants.isEmpty, let known = snapshot.resetInventoryKnown {
-                        Text(known ? "No resets left" : "Free resets unavailable")
-                            .font(.system(size: 9)).foregroundStyle(.secondary)
-                            .help(known ? "No active resets reported." : "This sign-in did not report a reset balance.")
+                    if snapshot.activeResets(at: now).isEmpty {
+                        if let explanation = snapshot.missingResetExplanation(for: state.account.provider) {
+                            ResetBalanceHelp(explanation: explanation)
+                        } else if snapshot.resetInventoryKnown == true {
+                            Text("No resets left").font(.system(size: 9)).foregroundStyle(.secondary)
+                        }
                     } else {
-                        ResetDetails(grants: grants, now: now)
+                        ResetDetails(snapshot: snapshot, now: now)
                     }
                 }
                 Spacer(minLength: 0)
                 if state.isRefreshing {
                     ProgressView().controlSize(.mini)
-                } else if let fetchedAt = state.snapshot?.fetchedAt {
-                    Text(Formatting.updatedPhrase(fetchedAt, from: now))
+                } else if let snapshot = state.snapshot {
+                    let age = Formatting.relativeAge(of: snapshot.fetchedAt, from: now)
+                    Text(snapshot.isDesktopCache ? "cached \(age)" : "updated \(age)")
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
                         .fixedSize()
                 }
             }
+            if state.isRefreshing, state.snapshot == nil,
+               state.account.provider == .claude, state.account.source == .cli {
+                Text("Checking Claude Code. If macOS asks, allow Keychain access to show usage.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let snapshot = state.snapshot {
                 ForEach(snapshot.gauges) { gauge in
                     GaugeRow(gauge: gauge, now: now)
+                }
+                if snapshot.needsCacheRefresh(at: now) {
+                    Label("Open Settings → Usage in Grok Bot, then click Refresh here.",
+                          systemImage: "clock.arrow.circlepath")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let error = state.errorText {
@@ -200,18 +217,44 @@ private struct AccountRow: View {
     }
 }
 
+private struct ResetBalanceHelp: View {
+    let explanation: String
+    @ViewState private var presented = false
+
+    var body: some View {
+        Button { presented.toggle() } label: {
+            HStack(spacing: 3) {
+                Text("Reset count unknown")
+                Image(systemName: "info.circle")
+            }
+            .font(.system(size: 9))
+            .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .help(explanation)
+        .accessibilityHint(explanation)
+        .popover(isPresented: $presented) {
+            Text(explanation)
+                .font(.system(size: 12))
+                .frame(width: 240, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(14)
+        }
+    }
+}
+
 struct ResetDetails: View {
-    let grants: [UsageResetGrant]
+    let snapshot: UsageSnapshot
     let now: Date
     @ViewState private var presented = false
 
     var body: some View {
-        if !grants.isEmpty {
-            let count = grants.reduce(0) { $0 + $1.count }
+        if let badge = snapshot.resetBadge(at: now) {
+            let grants = snapshot.activeResets(at: now)
             let urgent = grants.contains { $0.expiresSoon(from: now) }
             Button { presented.toggle() } label: {
                 HStack(spacing: 3) {
-                    Text(count == 1 ? "1 reset left" : "\(count) resets left")
+                    Text(badge).lineLimit(1).minimumScaleFactor(0.85)
                     if urgent {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .accessibilityLabel("Expires within 48 hours")
@@ -219,7 +262,6 @@ struct ResetDetails: View {
                 }
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(Color.adaptive(0x9A5B00, 0xFFC66D))
-                .fixedSize()
             }
             .buttonStyle(.plain)
             .help(grants.map(\.expiryDescription).joined(separator: "\n"))
@@ -305,6 +347,13 @@ private struct GaugeRow: View {
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .help(reset.formatted())
+            } else if gauge.remainingPercent != nil {
+                Text("—")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .help("The provider didn’t report a renewal time for this window.")
+                    .accessibilityLabel("Renewal time not reported")
             } else {
                 Spacer(minLength: 0)
             }

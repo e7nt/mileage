@@ -35,3 +35,38 @@ public extension UsageSnapshot {
             .sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
     }
 }
+
+public extension UsageSnapshot {
+    /// Keep the restriction visible before the user opens expiry details. A count of
+    /// applicable resets from the last poll is meaningful only while the same grants remain.
+    func resetBadge(at now: Date) -> String? {
+        let grants = activeResets(at: now)
+        guard !grants.isEmpty else { return nil }
+        let total = grants.reduce(0) { $0 + $1.count }
+        let restricted = grants.filter { $0.usableNow == false }.reduce(0) { $0 + $1.count }
+        let title = total == 1 ? "1 reset" : "\(total) resets"
+        if restricted == total { return "\(title) · Not usable now" }
+        if grants.count == resetGrants.count, let applicableResetCount,
+           applicableResetCount >= 0, applicableResetCount < total, applicableResetCount <= total - restricted {
+            return applicableResetCount == 0 ? "\(title) · Not usable now" : "\(title) · \(applicableResetCount) usable now"
+        }
+        if restricted > 0 { return "\(title) · \(restricted) unusable now" }
+        return "\(title) left"
+    }
+
+    func missingResetExplanation(for provider: ProviderID) -> String? {
+        guard resetInventoryKnown == false else { return nil }
+        switch provider {
+        case .antigravity:
+            return "The Antigravity CLI reports quota windows only. It doesn’t include a free reset count."
+        case .grok where isDesktopCache:
+            return "Grok Bot’s desktop reading only includes weekly usage. Mileage checks for free resets when you sign in to a compatible Grok CLI."
+        case .grok:
+            return "Grok returned your usage without a reset balance. Mileage will check again on the next refresh."
+        case .claude, .codex:
+            return "\(provider.displayName) didn’t report a free reset count for this account."
+        case .deepseek, .openrouter:
+            return nil
+        }
+    }
+}

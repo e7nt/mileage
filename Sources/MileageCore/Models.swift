@@ -102,6 +102,13 @@ public struct UsageSnapshot: Sendable, Equatable {
     public let resetGrants: [UsageResetGrant]
     /// Nil for providers without a separate inventory status.
     public let resetInventoryKnown: Bool?
+    /// Some providers report an aggregate without identifying which individual grants apply.
+    public let applicableResetCount: Int?
+    public let isDesktopCache: Bool
+
+    public func needsCacheRefresh(at now: Date) -> Bool {
+        isDesktopCache && now.timeIntervalSince(fetchedAt) >= 15 * 60
+    }
 
     public init(
         gauges: [QuotaGauge],
@@ -109,7 +116,9 @@ public struct UsageSnapshot: Sendable, Equatable {
         planLabel: String? = nil,
         accountLabel: String? = nil,
         resetGrants: [UsageResetGrant] = [],
-        resetInventoryKnown: Bool? = nil
+        resetInventoryKnown: Bool? = nil,
+        applicableResetCount: Int? = nil,
+        isDesktopCache: Bool = false
     ) {
         self.gauges = gauges
         self.fetchedAt = fetchedAt
@@ -117,6 +126,8 @@ public struct UsageSnapshot: Sendable, Equatable {
         self.accountLabel = accountLabel
         self.resetGrants = resetGrants
         self.resetInventoryKnown = resetInventoryKnown
+        self.applicableResetCount = applicableResetCount
+        self.isDesktopCache = isDesktopCache
     }
 
     public var primaryGauge: QuotaGauge? {

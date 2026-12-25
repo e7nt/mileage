@@ -35,8 +35,8 @@ public final class Preferences {
 
         public var explanation: String {
             switch self {
-            case .tightest: "Narrowest. Shows only what will stop you first."
-            case .perAccount: "One number per account, each its own tightest window."
+            case .tightest: "Shows the lowest remaining quota or balance for each provider. Hover over the menu bar to see which account and window it comes from."
+            case .perAccount: "Shows the lowest remaining quota or balance for each account."
             case .everything: "Widest. Every window of every account, split by |."
             }
         }

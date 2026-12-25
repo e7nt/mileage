@@ -77,7 +77,8 @@ public struct ClaudeProvider: UsageProvider {
         }
         // A change to an optional promotion must not discard the quota windows.
         let program = try? JSONDecoder().decode(ResetPrograms.self, from: data).cedar_ember
-        return UsageSnapshot(gauges: gauges, fetchedAt: now, resetGrants: program?.activeGrants(at: now) ?? [])
+        return UsageSnapshot(gauges: gauges, fetchedAt: now, resetGrants: program?.activeGrants(at: now) ?? [],
+                             resetInventoryKnown: program?.eligible == true)
     }
 
     private struct Denial: Decodable {

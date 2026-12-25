@@ -57,6 +57,7 @@ struct UsageResetTests {
         #expect(snapshot.activeResets(at: now).count == 1)
         let grant = try #require(snapshot.activeResets(at: now).first)
         #expect(grant.usableNow == false)
+        #expect(snapshot.resetBadge(at: now) == "1 reset · Not usable now")
         #expect(grant.expiresSoon(from: now))
         #expect(!grant.expiresSoon(from: now.addingTimeInterval(-48 * 3600)))
         #expect(snapshot.activeResets(at: now.addingTimeInterval(1)).isEmpty)
@@ -111,6 +112,7 @@ struct UsageResetTests {
         #expect(grants.map(\.count) == [1, 2])
         #expect(grants.first?.usableNow == false)
         #expect(grants.last?.label == "Weekly reset")
+        #expect(snapshot.resetBadge(at: now) == "3 resets · 1 unusable now")
         #expect(snapshot.bindingGauge?.remainingPercent == 55)
     }
 

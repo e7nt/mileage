@@ -1,13 +1,37 @@
 import MileageCore
+import Observation
 import SwiftUI
+
+@MainActor
+@Observable
+final class AccountNavigation {
+    var provider: ProviderID?
+    var showPreferences = false
+    private var pending: ProviderID?
+
+    // Keep any partially filled sign-in form intact when a second Add is requested.
+    func open(_ service: ProviderID) {
+        guard provider != service else { return }
+        if provider != nil || showPreferences {
+            pending = service
+        } else {
+            provider = service
+        }
+    }
+
+    func sheetClosed() {
+        guard let pending else { return }
+        self.pending = nil
+        provider = pending
+    }
+}
 
 struct AccountsView: View {
     let store: UsageStore
     let preferences: Preferences
+    @Bindable var navigation = AccountNavigation()
     var close: () -> Void = {}
 
-    @ViewState private var provider: ProviderID?
-    @ViewState private var showPreferences = false
     @ViewState private var glyphRevision = 0
 
     var body: some View {
@@ -41,7 +65,7 @@ struct AccountsView: View {
 
             Divider()
             HStack(spacing: 12) {
-                Button("Menu Bar…") { showPreferences = true }
+                Button("Menu Bar…") { navigation.showPreferences = true }
                     .buttonStyle(SetupButton(width: 101))
                 Spacer()
                 if store.states.isEmpty {
@@ -60,10 +84,13 @@ struct AccountsView: View {
         .font(.system(size: 14))
         .frame(width: 746)
         .background(Color.adaptive(0xF5F5F7, 0x252526))
-        .sheet(item: $provider) { service in
+        .sheet(item: $navigation.provider, onDismiss: navigation.sheetClosed) { service in
             ProviderSheet(store: store, provider: service, defaultKey: preferences.barGlyph(for: service))
         }
-        .sheet(isPresented: $showPreferences, onDismiss: { glyphRevision += 1 }) {
+        .sheet(isPresented: $navigation.showPreferences, onDismiss: {
+            glyphRevision += 1
+            navigation.sheetClosed()
+        }) {
             VStack(alignment: .leading, spacing: 16) {
                 MenuBarSection(preferences: preferences)
                 Divider()
@@ -77,7 +104,7 @@ struct AccountsView: View {
                 }
                 HStack {
                     Spacer()
-                    Button("Done") { showPreferences = false }
+                    Button("Done") { navigation.showPreferences = false }
                         .buttonStyle(SetupButton(primary: true))
                         .keyboardShortcut(.defaultAction)
                 }
@@ -108,13 +135,13 @@ struct AccountsView: View {
                 if accounts.count == 1, let snapshot = accounts.first?.snapshot {
                     TimelineView(.everyMinute) { _ in
                         let now = Date()
-                        ResetDetails(grants: snapshot.activeResets(at: now), now: now)
+                        ResetDetails(snapshot: snapshot, now: now)
                             .padding(.leading, 10)
                     }
                 }
             }
             Spacer(minLength: 10)
-            Button(accounts.isEmpty ? "Add…" : "Manage") { provider = service }
+            Button(accounts.isEmpty ? "Add…" : "Manage") { navigation.open(service) }
                 .buttonStyle(SetupButton(width: 72))
                 .accessibilityLabel("\(accounts.isEmpty ? "Add" : "Manage") \(service.displayName) accounts")
         }

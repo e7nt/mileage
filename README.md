@@ -16,11 +16,13 @@ its scheduled refresh and the last update.
 
 Mileage checks for **free resets** automatically when you connect a Claude Code,
 Codex or compatible Grok CLI account and on each usage refresh. If the provider reports banked resets,
-click **resets left** to see expiry dates in your local time. A warning appears
-within 48 hours of expiry. A reset can be saved even when you cannot use it yet.
+click the count to see expiry dates in your local time. A warning appears
+within 48 hours of expiry. **Not usable now** means the provider still counts the reset but won’t apply it yet.
 
-Mileage never redeems a reset. A missing badge means Mileage has no confirmed
-resets to display. Scheduled quota refreshes and paid credits are tracked separately.
+Click **Reset count unknown** to see why the provider could not supply a count.
+**No resets left** means a reported inventory has no active resets. A dash in the
+renewal column means the provider omitted that time. Mileage never redeems a reset.
+Scheduled quota renewals and paid credits are tracked separately.
 
 ## Install
 
@@ -44,8 +46,9 @@ If you already use Claude Code, Codex, Antigravity or Grok Bot on this Mac, Mile
 sign-ins. macOS may ask permission to read Claude Code's saved credential.
 
 Mileage opens setup on first launch if it finds no accounts. You can reopen it
-from **Manage Accounts…** in the popover. Choose **Add…** beside a provider,
-or **Manage → Add Account…** to connect another account for that provider.
+from **Manage Accounts…** in the popover. Click **Add…** on an empty provider card
+to go straight to its setup form. For services that support multiple accounts,
+choose **Manage → Add Account…** to add another.
 
 | Provider | How to connect |
 | --- | --- |
@@ -60,9 +63,9 @@ Antigravity reports scheduled renewals for some windows. The CLI did not report 
 
 Mileage follows one Grok sign-in on this Mac. A supported CLI login takes priority.
 The desktop reading updates when Grok Bot refreshes its usage cache, including when
-you open **Settings → Usage**. Its timestamp comes from Grok Bot. **Free resets unavailable**
-means Grok did not supply an inventory. **No resets left** means Grok returned an
-inventory with no unexpired resets.
+you open **Settings → Usage**. The timestamp shows the age of Grok Bot’s reading.
+After 15 minutes, Mileage shows a reminder to open that screen and then click
+**Refresh** in Mileage.
 
 Mileage checks API keys before saving them. Choose **Manage** to edit an account
 or select it for removal.
@@ -89,6 +92,7 @@ W 4%·   X 30%   A 88%   G 86%   D $18   OR $12
 
 - Percentages show **what is left**. DeepSeek and OpenRouter show available credit.
 - By default, each provider shows its tightest quota across all accounts and windows.
+- Hover over Mileage to see which account and window each number represents.
 - A `·` means the provider has more than one account.
 - Providers with no accounts stay out of the menu bar.
 

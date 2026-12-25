@@ -114,6 +114,13 @@ public extension QuotaGauge {
         }
     }
 
+    var menuBarDescription: String {
+        switch kind {
+        case .percentUsed: "\(label) · \(compactDisplay) left"
+        case .currency: "\(label) · \(compactDisplay)"
+        }
+    }
+
     /// How much headroom this gauge has, for picking the worst account of a provider.
     /// Lower is worse. Only meaningful between gauges of the same kind, which is always the
     /// case within one provider.

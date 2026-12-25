@@ -108,7 +108,8 @@ let store = UsageStore()
 store.states = [
     sample(.claude, name: "Work", key: "W", remaining: 4, grants: [upcoming, later]),
     sample(.claude, name: "Personal", key: "P", remaining: 88),
-    sample(.codex, name: "Personal", source: .cli, remaining: 30, grants: [upcoming]),
+    sample(.codex, name: "Personal", source: .cli, remaining: 30,
+           grants: [UsageResetGrant(count: 1, expiresAt: upcoming.expiresAt, usableNow: false)]),
     sample(.antigravity, name: "Antigravity CLI", source: .cli),
     sample(.grok, name: "Personal", source: .cli, remaining: 86, grants: [later]),
     sample(.deepseek, name: "Personal", source: .apiKey, balance: Decimal(string: "18.42")!),
@@ -142,7 +143,7 @@ func setup(_ store: UsageStore) -> some View {
 
 for dark in [false, true] {
     let suffix = dark ? "-dark.png" : ".png"
-    try render(PopoverView(store: store, openAccounts: {}).clipShape(RoundedRectangle(cornerRadius: 16)),
+    try render(PopoverView(store: store, openAccounts: { _ in }).clipShape(RoundedRectangle(cornerRadius: 16)),
                to: output.appending(path: "usage" + suffix), width: 380, dark: dark)
     let setupStore = UsageStore()
     if dark { setupStore.states = store.states(for: .claude) }
@@ -167,7 +168,7 @@ try render(EditAccountSheet(store: store, account: store.states[0].account, defa
 // scroll inside the popover, keeping the footer on screen.
 let crowded = UsageStore()
 crowded.states = (1...16).map { sample(.claude, name: "Long account name number \($0)") }
-let crowdedHost = NSHostingController(rootView: PopoverView(store: crowded, openAccounts: {}))
+let crowdedHost = NSHostingController(rootView: PopoverView(store: crowded, openAccounts: { _ in }))
 let crowdedSize = crowdedHost.view.fittingSize
 print("Long account list: \(crowdedSize)")
 precondition(crowdedSize.width == 380 && (500...610).contains(crowdedSize.height))

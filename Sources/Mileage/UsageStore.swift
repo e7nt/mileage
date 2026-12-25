@@ -18,7 +18,7 @@ final class UsageStore {
         var isRefreshing: Bool = false
 
         var id: UUID { account.id }
-        var primaryGauge: QuotaGauge? { snapshot?.primaryGauge }
+        var menuBarGauge: QuotaGauge? { snapshot?.bindingGauge }
     }
 
     /// What one provider contributes to the menu bar: its worst account, so the bar stays one
@@ -147,7 +147,7 @@ final class UsageStore {
             let accounts = states.filter { $0.account.provider == provider }
             // The worst account is the one that answers "am I about to run out?".
             let worst = accounts
-                .compactMap(\.primaryGauge)
+                .compactMap(\.menuBarGauge)
                 .min { $0.remainingScore < $1.remainingScore }
             return ProviderSummary(
                 provider: provider,
@@ -171,7 +171,8 @@ final class UsageStore {
     struct BarSegment: Identifiable {
         let provider: ProviderID
         struct Group {
-            let key: String?
+            let account: Account
+            var key: String? { account.menuBarKey }
             let gauges: [QuotaGauge?]
         }
 
@@ -185,7 +186,7 @@ final class UsageStore {
     func barSegments(detail: Preferences.BarDetail) -> [BarSegment] {
         ProviderID.allCases.compactMap { provider in
             let accounts = states(for: provider)
-            guard !accounts.isEmpty else { return nil }
+            guard let first = accounts.first else { return nil }
 
             switch detail {
             case .tightest:
@@ -193,12 +194,12 @@ final class UsageStore {
                 // windows, so a nearly-exhausted weekly limit cannot hide behind a healthy
                 // session window.
                 let worst = accounts.min {
-                    ($0.snapshot?.bindingGauge?.remainingScore ?? .infinity)
-                        < ($1.snapshot?.bindingGauge?.remainingScore ?? .infinity)
-                }
+                    ($0.menuBarGauge?.remainingScore ?? .infinity)
+                        < ($1.menuBarGauge?.remainingScore ?? .infinity)
+                } ?? first
                 return BarSegment(
                     provider: provider,
-                    groups: [.init(key: worst?.account.menuBarKey, gauges: [worst?.snapshot?.bindingGauge])],
+                    groups: [.init(account: worst.account, gauges: [worst.menuBarGauge])],
                     showsMoreIndicator: accounts.count > 1
                 )
 
@@ -206,7 +207,7 @@ final class UsageStore {
                 return BarSegment(
                     provider: provider,
                     groups: accounts.map {
-                        .init(key: $0.account.menuBarKey, gauges: [$0.snapshot?.bindingGauge])
+                        .init(account: $0.account, gauges: [$0.menuBarGauge])
                     },
                     showsMoreIndicator: false
                 )
@@ -216,7 +217,7 @@ final class UsageStore {
                     provider: provider,
                     groups: accounts.map { state in
                         let gauges = state.snapshot?.gauges ?? []
-                        return .init(key: state.account.menuBarKey,
+                        return .init(account: state.account,
                                      gauges: gauges.isEmpty ? [nil] : gauges.map { $0 })
                     },
                     showsMoreIndicator: false
@@ -285,6 +286,7 @@ final class UsageStore {
 
     /// Manual refresh, throttled so clicking repeatedly cannot trigger a 429 storm.
     func refreshNow(_ id: UUID) {
+        guard !states.contains(where: { $0.id == id && $0.isRefreshing }) else { return }
         let now = Date()
         if let last = lastManualRefresh[id], now.timeIntervalSince(last) < 30 { return }
         lastManualRefresh[id] = now
@@ -311,7 +313,7 @@ final class UsageStore {
               let provider = providers[account.provider]
         else { return .permanentFailure }
 
-        if account.provider == .antigravity, states.contains(where: { $0.id == id && $0.isRefreshing }) {
+        if states.contains(where: { $0.id == id && $0.isRefreshing }) {
             return .success
         }
         mutate(id) { $0.isRefreshing = true }

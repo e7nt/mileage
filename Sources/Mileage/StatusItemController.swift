@@ -41,14 +41,16 @@ final class StatusItemController {
 
     private func render() {
         guard let button = statusItem.button else { return }
-        button.attributedTitle = barTitle()
-        button.toolTip = tooltip()
+        let segments = store.barSegments(detail: preferences.barDetail)
+        button.attributedTitle = barTitle(segments)
+        button.toolTip = tooltip(segments)
+        button.setAccessibilityLabel(button.toolTip)
     }
 
     /// Renders however much detail the user asked for: accounts separated by a space, windows
     /// within an account by "|", providers by a double space. Each number is coloured by its
     /// own severity, so one bad window is visible even beside healthy ones.
-    private func barTitle() -> NSAttributedString {
+    private func barTitle(_ segments: [UsageStore.BarSegment]) -> NSAttributedString {
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         let result = NSMutableAttributedString()
 
@@ -59,7 +61,7 @@ final class StatusItemController {
             ))
         }
 
-        for segment in store.barSegments(detail: preferences.barDetail) {
+        for segment in segments {
             if result.length > 0 { append("  ", .labelColor) }
             let providerKey = preferences.barGlyph(for: segment.provider)
             let hasAccountKeys = segment.groups.contains { $0.key != nil }
@@ -103,24 +105,28 @@ final class StatusItemController {
         }
     }
 
-    /// Deliberately carries no countdown: a tooltip is only rebuilt when a poll lands, so any
-    /// "renews in" it showed would be minutes stale by the time you hovered. Reset times live
-    /// in the popover, which ticks.
-    private func tooltip() -> String {
-        store.states.map { state in
-            let header = "\(state.account.provider.displayName) · \(state.account.displayName)"
-            guard let snapshot = state.snapshot else {
-                return "\(header): \(state.errorText ?? "no data yet")"
-            }
-            let parts = snapshot.gauges.map { gauge in
-                switch gauge.kind {
-                case .percentUsed: "\(gauge.label) \(gauge.compactDisplay) left"
-                case .currency: "\(gauge.label) \(gauge.compactDisplay)"
-                }
-            }
-            return "\(header): \(parts.joined(separator: " · "))"
+    /// Explain the exact groups and gauges that were drawn, including custom account keys.
+    private func tooltip(_ segments: [UsageStore.BarSegment]) -> String {
+        guard !segments.isEmpty else { return "Mileage · Click to connect an account" }
+        let heading = switch preferences.barDetail {
+        case .tightest: "Lowest remaining quota or balance per provider"
+        case .perAccount: "Lowest remaining quota or balance per account"
+        case .everything: "Remaining quotas and balances in menu bar order"
         }
-        .joined(separator: "\n")
+        let lines = segments.flatMap { segment in
+            segment.groups.map { group in
+                let key = group.key ?? preferences.barGlyph(for: segment.provider)
+                let header = "\(key) · \(segment.provider.displayName) · \(group.account.displayName)"
+                let parts = group.gauges.map { gauge -> String in
+                    guard let gauge else {
+                        return store.states.first { $0.id == group.account.id }?.errorText ?? "Waiting for usage"
+                    }
+                    return gauge.menuBarDescription
+                }
+                return header + " — " + parts.joined(separator: " | ")
+            }
+        }
+        return ([heading] + lines).joined(separator: "\n")
     }
 
     // MARK: - Interaction
@@ -144,9 +150,9 @@ final class StatusItemController {
         let host = NSHostingController(
             rootView: PopoverView(
                 store: store,
-                openAccounts: { [weak self] in
+                openAccounts: { [weak self] provider in
                     self?.popover.performClose(nil)
-                    self?.accountsWindow.show()
+                    self?.accountsWindow.show(provider: provider)
                 }
             )
         )

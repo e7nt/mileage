@@ -8,6 +8,7 @@ final class AccountsWindowController {
     private var window: NSWindow?
     private let store: UsageStore
     private let preferences: Preferences
+    private let navigation = AccountNavigation()
 
     init(store: UsageStore, preferences: Preferences) {
         self.store = store
@@ -18,7 +19,7 @@ final class AccountsWindowController {
         window?.isVisible == true || window?.isMiniaturized == true
     }
 
-    func show() {
+    func show(provider: ProviderID? = nil) {
         if window == nil {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 746, height: 581),
@@ -30,7 +31,7 @@ final class AccountsWindowController {
             window.isReleasedWhenClosed = false
 
             window.contentView = NSHostingView(
-                rootView: AccountsView(store: store, preferences: preferences) { [weak window] in
+                rootView: AccountsView(store: store, preferences: preferences, navigation: navigation) { [weak window] in
                     window?.performClose(nil)
                 }
             )
@@ -42,5 +43,6 @@ final class AccountsWindowController {
         NSApp.activate(ignoringOtherApps: true)
         if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         window?.makeKeyAndOrderFront(nil)
+        if let provider { navigation.open(provider) }
     }
 }

@@ -2,18 +2,19 @@
 
 The walkthrough used the installed macOS app with four locally detected providers. The README screenshots use sample accounts. No reset was redeemed.
 
-## Points of confusion
+## Walkthrough checklist
 
-- **What does the menu bar number represent?** The shortest label for each provider is a letter and a percentage. It takes opening the popover to learn that this is the lowest remaining quota. Show the limiting window in the menu bar tooltip.
-- **Can I use a saved reset now?** A reset can be banked but temporarily unusable. The badge shows the count, while the restriction is inside the details. Show the restriction beside the count when known.
-- **Does “Free resets unavailable” mean I have none?** The desktop Grok reading and the Antigravity CLI report quota windows without a reset inventory. Use “Balance unknown” with a provider-specific explanation. Reserve “No resets left” for a successful empty inventory.
-- **Why is Grok still showing an old reading?** The desktop app owns the cache. Refreshing Mileage can show exactly the same timestamp. Explain how to refresh the source in Grok Bot when the reading is old.
-- **Why do some rows have no renewal time?** Antigravity can return times for one group only. An em dash with a short explanation would distinguish an omitted time from a loading state.
-- **Why does Add open another provider list?** The popover already knows which provider was selected. Go directly to that provider’s setup instead of asking the user to choose it twice.
+- **Identify the menu bar value.** Hover over Mileage. The tooltip names the display mode and lists the selected keys, providers, accounts and windows in menu bar order. Compare the value with the lowest remaining quota in the default mode.
+- **Check a saved reset.** The badge includes any known usage restriction. Open the badge for expiry dates. An aggregate usable count applies to the original inventory only. Once a grant expires, Mileage stops using that aggregate until the next refresh.
+- **Distinguish an unknown balance from zero.** Click the information button next to **Reset count unknown** for a provider-specific explanation. **No resets left** requires a confirmed inventory with no active grants.
+- **Check the age of Grok usage.** A desktop reading is labelled **cached**. After 15 minutes, follow the instructions to open **Settings → Usage** in Grok Bot, then click **Refresh** in Mileage. Live CLI readings use the normal update time.
+- **Read missing renewal times.** Hover over the dash in a quota row. It means the provider omitted the time. Monetary balances have no placeholder.
+- **Add a provider.** Click **Add…** in an empty card and confirm the matching form opens. Cancel and try another provider. **Manage Accounts…** opens the full list. If a form is already open, close it to continue to the requested provider.
 
-## Changes made during the walkthrough
+## Window behavior
 
 - Reopening Mileage brings its popover or existing setup window forward.
-- Scheduled quota windows say “renews in” so that the word “reset” refers to the one-time benefit.
+- Quota windows say “renews in” to distinguish scheduled renewals from one-time resets.
 - The same column widths apply to all providers, including longer Antigravity group names.
-- The popover measures current readings on open. Large account lists still scroll above the footer.
+- The popover measures current readings on open. Large account lists scroll above the footer.
+- Claude Code’s Keychain permission prompt can remain open while the other providers load.

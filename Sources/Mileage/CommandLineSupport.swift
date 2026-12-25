@@ -10,7 +10,7 @@ func runOnce() async {
 
     for summary in store.providerSummaries {
         let states = store.states(for: summary.provider)
-        let worst = summary.gauge.map { " → bar shows \($0.compactDisplay)" } ?? ""
+        let worst = summary.gauge.map { " → tightest \($0.menuBarDescription)" } ?? ""
         print("\(summary.provider.displayName) (\(states.count) account(s))\(worst)")
 
         for state in states {
@@ -18,7 +18,7 @@ func runOnce() async {
             print("  \(state.account.displayName) [\(source)]")
             for gauge in state.snapshot?.gauges ?? [] {
                 let reset = gauge.resetsAt.map { " · \(Formatting.resetPhrase(to: $0))" } ?? ""
-                let marker = gauge.isPrimary ? "*" : " "
+                let marker = gauge == state.menuBarGauge ? "*" : " "
                 switch gauge.kind {
                 case .percentUsed:
                     print("    \(marker) \(gauge.label): \(gauge.compactDisplay) left\(reset)")
@@ -28,7 +28,10 @@ func runOnce() async {
             }
             let grants = state.snapshot?.activeResets(at: Date()) ?? []
             if grants.isEmpty, let known = state.snapshot?.resetInventoryKnown {
-                print(known ? "      No resets left" : "      Resets unavailable")
+                print(known ? "      No resets left" : "      Reset count unknown")
+                if let explanation = state.snapshot?.missingResetExplanation(for: summary.provider) {
+                    print("      " + explanation)
+                }
             }
             for grant in grants {
                 let status = grant.usableNow == false ? " · not currently usable" : ""
