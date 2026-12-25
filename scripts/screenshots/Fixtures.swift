@@ -35,17 +35,28 @@ final class UsageStore {
     }
 
     func syncStates() {}
+    func detectLocal(_ providers: [ProviderID]) throws {}
     func refreshAllNow() {}
     func provider(for id: ProviderID) -> (any UsageProvider)? { nil }
 }
 
 @MainActor
-func sample(_ provider: ProviderID, name: String, source: Account.Source = .oauth,
-            remaining: Double = 74, balance: Decimal? = nil) -> UsageStore.AccountState {
+func sample(_ provider: ProviderID, name: String, key: String? = nil, source: Account.Source = .oauth,
+            remaining: Double = 74, balance: Decimal? = nil, grants: [UsageResetGrant] = []) -> UsageStore.AccountState {
     let now = Date()
     let gauges: [QuotaGauge]
     if let balance {
         gauges = [QuotaGauge(label: "balance", kind: .currency(amount: balance, code: "USD"), isPrimary: true)]
+    } else if provider == .antigravity {
+        gauges = [
+            QuotaGauge(label: "Gemini weekly", kind: .percentUsed(12), resetsAt: now.addingTimeInterval(86400), isPrimary: true),
+            QuotaGauge(label: "Gemini 5h", kind: .percentUsed(8), resetsAt: now.addingTimeInterval(7200)),
+            QuotaGauge(label: "Claude/GPT weekly", kind: .percentUsed(0)),
+            QuotaGauge(label: "Claude/GPT 5h", kind: .percentUsed(0)),
+        ]
+    } else if provider == .grok {
+        gauges = [QuotaGauge(label: "weekly", kind: .percentUsed(100 - remaining),
+                             resetsAt: now.addingTimeInterval(432000), isPrimary: true)]
     } else {
         gauges = [
             QuotaGauge(label: "5h", kind: .percentUsed(100 - remaining),
@@ -54,19 +65,25 @@ func sample(_ provider: ProviderID, name: String, source: Account.Source = .oaut
         ]
     }
     return UsageStore.AccountState(
-        account: Account(provider: provider, source: source, label: name),
-        snapshot: UsageSnapshot(gauges: gauges, fetchedAt: now.addingTimeInterval(-60), planLabel: "Pro")
+        account: Account(provider: provider, source: source, label: name, menuBarKey: key),
+        snapshot: UsageSnapshot(gauges: gauges, fetchedAt: now.addingTimeInterval(-60), planLabel: "Pro", resetGrants: grants, resetInventoryKnown: provider == .antigravity ? false : nil)
     )
 }
 
 @MainActor
-func render<V: View>(_ view: V, to url: URL, width: CGFloat, height: CGFloat? = nil) throws {
-    let content = view.preferredColorScheme(.light).frame(width: width).background(Color.white)
+func render<V: View>(_ view: V, to url: URL, width: CGFloat, dark: Bool = false) throws {
+    let content = view
+        .environment(\.colorScheme, dark ? .dark : .light)
+        .frame(width: width)
+        .fixedSize(horizontal: false, vertical: true)
     let host = NSHostingView(rootView: content)
-    host.appearance = NSAppearance(named: .aqua)
-    host.frame = NSRect(x: 0, y: 0, width: width, height: height ?? 600)
-    host.layoutSubtreeIfNeeded()
-    host.frame.size.height = height ?? host.fittingSize.height
+    host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    let size = NSSize(width: width, height: host.fittingSize.height.rounded(.up))
+    let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.appearance = host.appearance
+    window.contentView = host
+    defer { window.contentView = nil }
     host.layoutSubtreeIfNeeded()
 
     guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
@@ -84,20 +101,73 @@ let output = URL(fileURLWithPath: CommandLine.arguments[1])
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 NSApplication.shared.setActivationPolicy(.prohibited)
 
+let now = Date()
+let upcoming = UsageResetGrant(count: 1, expiresAt: now.addingTimeInterval(36 * 3600))
+let later = UsageResetGrant(count: 2, expiresAt: now.addingTimeInterval(10 * 86400))
 let store = UsageStore()
 store.states = [
-    sample(.claude, name: "Work", remaining: 4),
-    sample(.claude, name: "Personal", remaining: 88),
-    sample(.codex, name: "Personal", source: .cli, remaining: 43),
+    sample(.claude, name: "Work", key: "W", remaining: 4, grants: [upcoming, later]),
+    sample(.claude, name: "Personal", key: "P", remaining: 88),
+    sample(.codex, name: "Personal", source: .cli, remaining: 30, grants: [upcoming]),
+    sample(.antigravity, name: "Antigravity CLI", source: .cli),
+    sample(.grok, name: "Personal", source: .cli, remaining: 86, grants: [later]),
     sample(.deepseek, name: "Personal", source: .apiKey, balance: Decimal(string: "18.42")!),
     sample(.openrouter, name: "Personal", source: .apiKey, balance: Decimal(string: "12.80")!),
 ]
 let preferences = Preferences(defaults: UserDefaults(suiteName: "mileage-screenshots-\(UUID().uuidString)")!)
-try render(PopoverView(store: store, openAccounts: {}), to: output.appending(path: "usage.png"), width: 380)
-try render(AccountsView(store: store, preferences: preferences),
-           to: output.appending(path: "accounts.png"), width: 460, height: 650)
+// The app uses real window controls. Reproduce the title bar only for offscreen captures.
+@MainActor
+func setup(_ store: UsageStore) -> some View {
+    VStack(spacing: 0) {
+        Text("Mileage Setup")
+            .font(.system(size: 14))
+            .frame(maxWidth: .infinity)
+            .frame(height: 47)
+            .overlay(alignment: .leading) {
+                HStack(spacing: 8) {
+                    ForEach(["Close", "Minimize", "Zoom"], id: \.self) { action in
+                        let url = Bundle.module.url(forResource: "WindowControl" + action, withExtension: "svg")!
+                        Image(nsImage: NSImage(contentsOf: url)!)
+                            .resizable().frame(width: 12, height: 11)
+                    }
+                }
+                .padding(.leading, 23)
+            }
+        Divider()
+        AccountsView(store: store, preferences: preferences)
+    }
+    .background(Color.adaptive(0xF5F5F7, 0x252526))
+    .clipShape(RoundedRectangle(cornerRadius: 16))
+}
+
+for dark in [false, true] {
+    let suffix = dark ? "-dark.png" : ".png"
+    try render(PopoverView(store: store, openAccounts: {}).clipShape(RoundedRectangle(cornerRadius: 16)),
+               to: output.appending(path: "usage" + suffix), width: 380, dark: dark)
+    let setupStore = UsageStore()
+    if dark { setupStore.states = store.states(for: .claude) }
+    try render(setup(setupStore), to: output.appending(path: "accounts" + suffix), width: 746, dark: dark)
+}
+
+try render(ResetExpiryList(grants: [upcoming, later], now: now)
+               .background(Color.adaptive(0xFFFFFF, 0x2C2C2E)),
+           to: output.appending(path: "reset-expiry.png"), width: 303)
 
 let flow = AddAccountFlow(provider: .claude)
-flow.phase = .awaitingPaste
-try render(AddAccountSheet(flow: flow, store: store, dismiss: {}),
-           to: output.appending(path: "connect-claude.png"), width: 456)
+flow.name = "Work"
+flow.menuBarKey = "W"
+try render(AddAccountSheet(flow: flow, store: store, defaultKey: "C", dismiss: {}),
+           to: output.appending(path: "connect-claude.png"), width: 494)
+try render(ProviderSheet(store: store, provider: .claude, defaultKey: "C"),
+           to: output.appending(path: "manage-claude.png"), width: 494)
+try render(EditAccountSheet(store: store, account: store.states[0].account, defaultKey: "C", dismiss: {}),
+           to: output.appending(path: "edit-claude.png"), width: 494)
+
+// Exercise the same sizing negotiation as the menu bar host. A long list must
+// scroll inside the popover, keeping the footer on screen.
+let crowded = UsageStore()
+crowded.states = (1...16).map { sample(.claude, name: "Long account name number \($0)") }
+let crowdedHost = NSHostingController(rootView: PopoverView(store: crowded, openAccounts: {}))
+let crowdedSize = crowdedHost.view.fittingSize
+print("Long account list: \(crowdedSize)")
+precondition(crowdedSize.width == 380 && (500...610).contains(crowdedSize.height))

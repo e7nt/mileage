@@ -89,18 +89,24 @@ public final class AccountStore {
     /// Adopts whatever the CLIs are already signed into, once. Called on every launch so a
     /// later `claude login` on a fresh machine is picked up without any user action.
     @discardableResult
-    public func adoptCLIAccounts() throws -> [Account] {
+    public func adoptCLIAccounts(
+        providers: [ProviderID] = [.claude, .codex, .antigravity, .grok],
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) throws -> [Account] {
         var adopted: [Account] = []
 
-        for provider in [ProviderID.claude, .codex] {
-            guard !accounts.contains(where: { $0.provider == provider && $0.source == .cli })
+        for provider in providers {
+            guard !adopted.contains(where: { $0.provider == provider }),
+                  !accounts.contains(where: { $0.provider == provider && $0.source == .cli })
             else { continue }
 
             // A provider that is simply not signed in is an expected outcome, not an error.
             let discovered: LocalCLICredentials.Discovered?
             switch provider {
-            case .claude: discovered = try? LocalCLICredentials.claude()
-            case .codex: discovered = try? LocalCLICredentials.codex()
+            case .claude: discovered = try? LocalCLICredentials.claude(home: home)
+            case .codex: discovered = try? LocalCLICredentials.codex(home: home)
+            case .antigravity: discovered = try? LocalCLICredentials.antigravity(home: home)
+            case .grok: discovered = try? LocalCLICredentials.grok(home: home)
             case .deepseek, .openrouter: discovered = nil
             }
             guard let discovered else { continue }
@@ -115,7 +121,12 @@ public final class AccountStore {
 
         guard !adopted.isEmpty else { return [] }
         accounts.append(contentsOf: adopted)
-        try save()
+        do {
+            try save()
+        } catch {
+            accounts.removeLast(adopted.count)
+            throw error
+        }
         return adopted
     }
 
@@ -129,12 +140,15 @@ public final class AccountStore {
         try save()
     }
 
-    public func addAPIKeyAccount(provider: ProviderID, key: String, label: String? = nil) throws -> Account {
+    public func addAPIKeyAccount(
+        provider: ProviderID, key: String, label: String? = nil, menuBarKey: String? = nil
+    ) throws -> Account {
         let account = Account(
             provider: provider,
             source: .apiKey,
             label: label,
-            sortIndex: nextSortIndex(for: provider)
+            sortIndex: nextSortIndex(for: provider),
+            menuBarKey: menuBarKey
         )
         try secrets.set(key, for: account.id.uuidString)
         accounts.append(account)
@@ -150,10 +164,22 @@ public final class AccountStore {
     }
 
     public func rename(_ id: UUID, to label: String?) throws {
+        try updateDisplay(id, label: label, menuBarKey: account(id)?.menuBarKey)
+    }
+
+    public func updateDisplay(_ id: UUID, label: String?, menuBarKey: String?) throws {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
+        let original = accounts[index]
         let trimmed = label?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = Preferences.normalizedGlyph(menuBarKey ?? "")
         accounts[index].label = (trimmed?.isEmpty ?? true) ? nil : trimmed
-        try save()
+        accounts[index].menuBarKey = key.isEmpty ? nil : key
+        do {
+            try save()
+        } catch {
+            accounts[index] = original
+            throw error
+        }
     }
 
     /// Records what the provider called this account, so rows are identifiable before the user

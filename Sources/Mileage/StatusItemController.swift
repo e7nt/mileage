@@ -25,7 +25,10 @@ final class StatusItemController {
         popover.contentViewController = NSHostingController(
             rootView: PopoverView(
                 store: store,
-                openAccounts: { [weak accountsWindow] in accountsWindow?.show() }
+                openAccounts: { [weak self] in
+                    self?.popover.performClose(nil)
+                    self?.accountsWindow.show()
+                }
             )
         )
 
@@ -36,6 +39,12 @@ final class StatusItemController {
         // Editing a glyph in Settings should show up in the bar immediately, not at the next poll.
         preferences.onChange = { [weak self] in self?.render() }
         render()
+
+        if store.accountStore.loadState == .noFileYet, store.states.isEmpty,
+           store.storeProblem == nil, !UserDefaults.standard.bool(forKey: "hasShownSetup") {
+            accountsWindow.show()
+            UserDefaults.standard.set(true, forKey: "hasShownSetup")
+        }
     }
 
     // MARK: - Rendering
@@ -62,12 +71,16 @@ final class StatusItemController {
 
         for segment in store.barSegments(detail: preferences.barDetail) {
             if result.length > 0 { append("  ", .labelColor) }
-            append("\(preferences.barGlyph(for: segment.provider)) ", .secondaryLabelColor)
+            let providerKey = preferences.barGlyph(for: segment.provider)
+            let hasAccountKeys = segment.groups.contains { $0.key != nil }
 
             for (groupIndex, group) in segment.groups.enumerated() {
                 if groupIndex > 0 { append(" ", .labelColor) }
 
-                for (gaugeIndex, gauge) in group.enumerated() {
+                if groupIndex == 0 || hasAccountKeys {
+                    append("\(group.key ?? providerKey) ", .secondaryLabelColor)
+                }
+                for (gaugeIndex, gauge) in group.gauges.enumerated() {
                     if gaugeIndex > 0 { append("|", .tertiaryLabelColor) }
                     guard let gauge else {
                         append("–", .disabledControlTextColor)
@@ -101,7 +114,7 @@ final class StatusItemController {
     }
 
     /// Deliberately carries no countdown: a tooltip is only rebuilt when a poll lands, so any
-    /// "resets in" it showed would be minutes stale by the time you hovered. Reset times live
+    /// "renews in" it showed would be minutes stale by the time you hovered. Reset times live
     /// in the popover, which ticks.
     private func tooltip() -> String {
         store.states.map { state in
@@ -121,6 +134,14 @@ final class StatusItemController {
     }
 
     // MARK: - Interaction
+
+    func reopen() {
+        if accountsWindow.isOpen || statusItem.button?.window?.isVisible != true {
+            accountsWindow.show()
+        } else if !popover.isShown {
+            togglePopover()
+        }
+    }
 
     @objc private func togglePopover() {
         if popover.isShown {

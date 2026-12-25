@@ -20,3 +20,31 @@ extension NSColor {
         self.init(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
     }
 }
+
+extension Color {
+    /// Figma's sRGB pairs, resolved with the enclosing window's appearance.
+    static func adaptive(_ light: Int, _ dark: Int) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let value = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(SeverityPalette.RGB(value >> 16, (value >> 8) & 255, value & 255))
+        })
+    }
+}
+
+extension Formatting.Severity {
+    var meterColor: Color {
+        switch self {
+        case .healthy: .adaptive(0x34C759, 0x34C759)
+        case .warning: .adaptive(0xFF9F0A, 0xFF9F0A)
+        case .critical: .adaptive(0xFF3B30, 0xFF3B30)
+        }
+    }
+
+    var valueColor: Color {
+        switch self {
+        case .healthy: .adaptive(0x236A35, 0x72DB96)
+        case .warning: .adaptive(0x8F4A00, 0xFFB454)
+        case .critical: .adaptive(0xB8413C, 0xFF6961)
+        }
+    }
+}

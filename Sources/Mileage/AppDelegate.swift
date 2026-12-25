@@ -9,10 +9,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         EditMenu.install()
+        // UsageStore starts one immediate poll per account, including reset details.
         let store = UsageStore()
         self.store = store
         statusItemController = StatusItemController(store: store, preferences: Preferences())
-        store.refreshAllNow()
+    }
+
+    // Finder and Spotlight send a reopen event when this menu bar app is already running.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        statusItemController?.reopen()
+        return false
     }
 
     func applicationWillTerminate(_: Notification) {

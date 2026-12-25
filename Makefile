@@ -19,6 +19,7 @@ app: build
 	rm -rf $(BUNDLE)
 	mkdir -p $(BUNDLE)/Contents/MacOS $(BUNDLE)/Contents/Resources
 	cp "$$(swift build -c $(CONFIG) $(ARCH_FLAGS) --show-bin-path)/$(APP)" $(BUNDLE)/Contents/MacOS/$(APP)
+	cp -R "$$(swift build -c $(CONFIG) $(ARCH_FLAGS) --show-bin-path)/Mileage_Mileage.bundle" $(BUNDLE)/Contents/Resources/
 	cp Resources/Info.plist $(BUNDLE)/Contents/Info.plist
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(BUNDLE)/Contents/Info.plist
 	# Ad-hoc signature with a stable identifier so Keychain items survive rebuilds.

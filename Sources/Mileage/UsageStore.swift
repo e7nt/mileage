@@ -44,12 +44,16 @@ final class UsageStore {
     private var pollingTasks: [UUID: Task<Void, Never>] = [:]
     private var lastManualRefresh: [UUID: Date] = [:]
     private var adoptionError: String?
+    private var discoveryTask: Task<Void, Never>?
 
     init(
         accountStore: AccountStore = AccountStore(),
+        startPolling: Bool = true,
         providers: [ProviderID: any UsageProvider] = [
             .claude: ClaudeProvider(),
             .codex: CodexProvider(),
+            .antigravity: AntigravityProvider(),
+            .grok: GrokProvider(),
             .deepseek: DeepSeekProvider(),
             .openrouter: OpenRouterProvider(),
         ]
@@ -62,7 +66,24 @@ final class UsageStore {
         } catch {
             adoptionError = error.localizedDescription
         }
-        syncStates()
+        syncStates(startPolling: startPolling)
+        let pending = ProviderID.allCases.filter { $0.localOnly && states(for: $0).isEmpty }
+        if startPolling, !pending.isEmpty {
+            discoveryTask = Task { [weak self] in
+                var remaining = pending
+                while !Task.isCancelled, !remaining.isEmpty {
+                    try? await Task.sleep(for: .seconds(30))
+                    guard !Task.isCancelled, let self else { return }
+                    do {
+                        try self.detectLocal(remaining)
+                        remaining.removeAll { !self.states(for: $0).isEmpty }
+                    } catch {
+                        self.adoptionError = error.localizedDescription
+                        return
+                    }
+                }
+            }
+        }
     }
 
     /// A problem with the account list itself rather than with any one account — surfaced at the
@@ -78,7 +99,7 @@ final class UsageStore {
     // MARK: - Account list
 
     /// Re-reads the account list and starts or stops polling loops to match it.
-    func syncStates() {
+    func syncStates(startPolling: Bool = true) {
         let accounts = accountStore.accounts
         var updated: [AccountState] = []
 
@@ -91,6 +112,7 @@ final class UsageStore {
             }
         }
         states = updated
+        guard startPolling else { return }
 
         let liveIDs = Set(accounts.map(\.id))
         for (id, task) in pollingTasks where !liveIDs.contains(id) {
@@ -106,7 +128,14 @@ final class UsageStore {
         onChange?()
     }
 
+    func detectLocal(_ providers: [ProviderID]) throws {
+        if try !accountStore.adoptCLIAccounts(providers: providers).isEmpty {
+            syncStates()
+        }
+    }
+
     func stop() {
+        discoveryTask?.cancel()
         pollingTasks.values.forEach { $0.cancel() }
         pollingTasks.removeAll()
     }
@@ -141,7 +170,12 @@ final class UsageStore {
     /// Each inner array is one account; nil entries are accounts with no data yet.
     struct BarSegment: Identifiable {
         let provider: ProviderID
-        let groups: [[QuotaGauge?]]
+        struct Group {
+            let key: String?
+            let gauges: [QuotaGauge?]
+        }
+
+        let groups: [Group]
         /// Whether to mark that accounts exist beyond the number shown.
         let showsMoreIndicator: Bool
 
@@ -158,19 +192,22 @@ final class UsageStore {
                 // The single worst gauge anywhere in this provider — across accounts *and*
                 // windows, so a nearly-exhausted weekly limit cannot hide behind a healthy
                 // session window.
-                let worst = accounts
-                    .compactMap { $0.snapshot?.bindingGauge }
-                    .min { $0.remainingScore < $1.remainingScore }
+                let worst = accounts.min {
+                    ($0.snapshot?.bindingGauge?.remainingScore ?? .infinity)
+                        < ($1.snapshot?.bindingGauge?.remainingScore ?? .infinity)
+                }
                 return BarSegment(
                     provider: provider,
-                    groups: [[worst]],
+                    groups: [.init(key: worst?.account.menuBarKey, gauges: [worst?.snapshot?.bindingGauge])],
                     showsMoreIndicator: accounts.count > 1
                 )
 
             case .perAccount:
                 return BarSegment(
                     provider: provider,
-                    groups: accounts.map { [$0.snapshot?.bindingGauge] },
+                    groups: accounts.map {
+                        .init(key: $0.account.menuBarKey, gauges: [$0.snapshot?.bindingGauge])
+                    },
                     showsMoreIndicator: false
                 )
 
@@ -179,7 +216,8 @@ final class UsageStore {
                     provider: provider,
                     groups: accounts.map { state in
                         let gauges = state.snapshot?.gauges ?? []
-                        return gauges.isEmpty ? [nil] : gauges.map { $0 }
+                        return .init(key: state.account.menuBarKey,
+                                     gauges: gauges.isEmpty ? [nil] : gauges.map { $0 })
                     },
                     showsMoreIndicator: false
                 )
@@ -203,8 +241,8 @@ final class UsageStore {
     /// interval; credit balances barely move.
     private func baseInterval(_ provider: ProviderID) -> TimeInterval {
         switch provider {
-        case .claude: 300
-        case .codex: 180
+        case .claude, .antigravity: 300
+        case .codex, .grok: 180
         case .deepseek, .openrouter: 900
         }
     }
@@ -273,6 +311,9 @@ final class UsageStore {
               let provider = providers[account.provider]
         else { return .permanentFailure }
 
+        if account.provider == .antigravity, states.contains(where: { $0.id == id && $0.isRefreshing }) {
+            return .success
+        }
         mutate(id) { $0.isRefreshing = true }
         defer { mutate(id) { $0.isRefreshing = false } }
 
@@ -333,6 +374,7 @@ final class UsageStore {
                 LocalCLICredentials.claudeKeychainTokenRejected()
             }
             mutate(id) {
+                if provider == .grok { $0.snapshot = nil }
                 $0.errorText = source == .cli
                     ? "\(provider.displayName) sign-in expired — run the CLI once to refresh it"
                     : "Sign-in expired — remove and add this account again"

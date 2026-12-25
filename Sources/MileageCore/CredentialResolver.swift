@@ -70,6 +70,10 @@ public struct CredentialResolver {
             guard !discovered.isExpired else { throw ProviderError.unauthorized }
         case .codex:
             discovered = try LocalCLICredentials.codex()
+        case .antigravity:
+            discovered = try LocalCLICredentials.antigravity()
+        case .grok:
+            discovered = try LocalCLICredentials.grok()
         case .deepseek, .openrouter:
             throw ProviderError.missingCredentials("\(account.provider.displayName) has no CLI to read")
         }
@@ -84,7 +88,7 @@ public struct CredentialResolver {
                 refreshed = try await ClaudeOAuth.refresh(tokens, http: http)
             case .codex:
                 refreshed = try await CodexOAuth.refresh(tokens, http: http)
-            case .deepseek, .openrouter:
+            case .antigravity, .grok, .deepseek, .openrouter:
                 throw ProviderError.unauthorized
             }
         } catch {

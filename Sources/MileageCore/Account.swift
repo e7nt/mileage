@@ -21,6 +21,8 @@ public struct Account: Codable, Sendable, Identifiable, Equatable {
     public var label: String?
     /// Whatever the provider told us this account is — usually an email.
     public var detectedLabel: String?
+    /// An optional override for the provider's menu bar key. Older account files omit it.
+    public var menuBarKey: String?
     public var sortIndex: Int
 
     public init(
@@ -29,7 +31,8 @@ public struct Account: Codable, Sendable, Identifiable, Equatable {
         source: Source,
         label: String? = nil,
         detectedLabel: String? = nil,
-        sortIndex: Int = 0
+        sortIndex: Int = 0,
+        menuBarKey: String? = nil
     ) {
         self.id = id
         self.provider = provider
@@ -37,6 +40,8 @@ public struct Account: Codable, Sendable, Identifiable, Equatable {
         self.label = label
         self.detectedLabel = detectedLabel
         self.sortIndex = sortIndex
+        let key = Preferences.normalizedGlyph(menuBarKey ?? "")
+        self.menuBarKey = key.isEmpty ? nil : key
     }
 
     public var displayName: String {

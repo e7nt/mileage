@@ -5,7 +5,7 @@ import MileageCore
 /// diagnosing a provider without a UI, and as a smoke test in CI.
 @MainActor
 func runOnce() async {
-    let store = UsageStore()
+    let store = UsageStore(startPolling: false)
     await store.refreshAllAwaiting()
 
     for summary in store.providerSummaries {
@@ -14,7 +14,8 @@ func runOnce() async {
         print("\(summary.provider.displayName) (\(states.count) account(s))\(worst)")
 
         for state in states {
-            print("  \(state.account.displayName) [\(state.account.source.rawValue)]")
+            let source = summary.provider == .grok ? "local" : state.account.source.rawValue
+            print("  \(state.account.displayName) [\(source)]")
             for gauge in state.snapshot?.gauges ?? [] {
                 let reset = gauge.resetsAt.map { " · \(Formatting.resetPhrase(to: $0))" } ?? ""
                 let marker = gauge.isPrimary ? "*" : " "
@@ -24,6 +25,14 @@ func runOnce() async {
                 case .currency:
                     print("    \(marker) \(gauge.label): \(gauge.compactDisplay)\(reset)")
                 }
+            }
+            let grants = state.snapshot?.activeResets(at: Date()) ?? []
+            if grants.isEmpty, let known = state.snapshot?.resetInventoryKnown {
+                print(known ? "      No resets left" : "      Resets unavailable")
+            }
+            for grant in grants {
+                let status = grant.usableNow == false ? " · not currently usable" : ""
+                print("      \(grant.expiryDescription)\(status)")
             }
             if let errorText = state.errorText {
                 print("    ! \(errorText)")

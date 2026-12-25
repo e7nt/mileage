@@ -7,159 +7,263 @@ struct PopoverView: View {
     let openAccounts: () -> Void
 
     var body: some View {
-        // Countdowns and "updated N ago" are derived from the clock, not from state, so they
-        // would sit frozen between polls without a ticking source. TimelineView only runs while
-        // the popover is actually on screen, so a closed popover costs nothing.
-        //
-        // The schedule is only a redraw trigger; the time is read at render. `context.date` is
-        // the scheduled tick, which can be up to a minute in the past by the time it draws —
-        // and it also fires on open, which is exactly when accuracy matters most.
+        // Read the actual time on open. The scheduled tick can be nearly a minute old.
         TimelineView(.everyMinute) { _ in
-            content(now: Date())
+            let now = Date()
+            VStack(spacing: 0) {
+                ViewThatFits(in: .vertical) {
+                    cards(now: now).fixedSize(horizontal: false, vertical: true)
+                    ScrollView { cards(now: now) }
+                }
+                .frame(maxHeight: 560)
+                SectionRule()
+                footer
+            }
         }
         .frame(width: 380)
+        .background(Color.adaptive(0xF1F2F5, 0x1C1C1E))
     }
 
-    private func content(now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private func cards(now: Date) -> some View {
+        VStack(spacing: 5) {
             if let problem = store.storeProblem {
                 Label(problem, systemImage: "exclamationmark.octagon.fill")
                     .font(.system(size: 10))
                     .foregroundStyle(Formatting.Severity.critical.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                Divider()
             }
-
             ForEach(ProviderID.allCases) { provider in
-                ProviderSection(
-                    store: store,
-                    provider: provider,
-                    now: now,
-                    openAccounts: openAccounts
-                )
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                Divider()
+                if provider != ProviderID.allCases.first { SectionRule() }
+                ProviderSection(provider: provider, states: store.states(for: provider),
+                                now: now, openAccounts: openAccounts)
+                    .padding(.horizontal, 8)
             }
-            footer
         }
+        .padding(.vertical, 6)
     }
 
     private var footer: some View {
-        HStack(spacing: 12) {
-            Button("Refresh") { store.refreshAllNow() }
-                .buttonStyle(.link)
-            Button("Accounts…", action: openAccounts)
-                .buttonStyle(.link)
-            Spacer()
-            Button("Quit") { NSApplication.shared.terminate(nil) }
-                .buttonStyle(.link)
+        ZStack {
+            HStack {
+                Button("Refresh") { store.refreshAllNow() }
+                Spacer()
+                Button("Quit") { NSApplication.shared.terminate(nil) }
+            }
+            Button("Manage Accounts…", action: openAccounts)
         }
-        .font(.caption)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .buttonStyle(FooterButtonStyle())
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+    }
+}
+
+private struct SectionRule: View {
+    @Environment(\.colorScheme) private var scheme
+
+    private static let light = load("DividerLight")
+    private static let dark = load("DividerDark")
+
+    private static func load(_ name: String) -> NSImage? {
+        // Older SwiftPM accessors only search beside the executable, outside Contents/Resources.
+        let bundle = Bundle.main.url(forResource: "Mileage_Mileage", withExtension: "bundle")
+            .flatMap(Bundle.init(url:)) ?? .module
+        return bundle.url(forResource: name, withExtension: "svg").flatMap(NSImage.init(contentsOf:))
+    }
+
+    var body: some View {
+        if let image = scheme == .dark ? Self.dark : Self.light {
+            Image(nsImage: image)
+                .resizable()
+                .frame(width: 380, height: 0.5)
+                .accessibilityHidden(true)
+        } else {
+            Divider()
+        }
+    }
+}
+
+private struct FooterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(Color.adaptive(0x424750, 0xD1D1D6))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.primary.opacity(configuration.isPressed ? 0.1 : 0))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.adaptive(0xC7CBD1, 0xD1D1D6), lineWidth: 0.5))
+            .contentShape(Rectangle())
     }
 }
 
 private struct ProviderSection: View {
-    let store: UsageStore
     let provider: ProviderID
+    let states: [UsageStore.AccountState]
     let now: Date
     let openAccounts: () -> Void
 
-    private var states: [UsageStore.AccountState] { store.states(for: provider) }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(provider.displayName)
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer()
-                if states.isEmpty {
-                    Button("Add", action: openAccounts)
+            if states.isEmpty {
+                HStack {
+                    heading
+                    Spacer()
+                    Button("Add…", action: openAccounts)
                         .buttonStyle(.link)
-                        .font(.system(size: 10))
+                        .font(.system(size: 11))
+                }
+                Text(provider.usesAPIKey ? "Add an API key to track credit." : "No account yet.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            } else {
+                if states.count > 1 { heading }
+                ForEach(states) { state in
+                    AccountRow(state: state, now: now, showsName: states.count > 1)
                 }
             }
-
-            if states.isEmpty {
-                Text(provider.usesAPIKey
-                    ? "Add a platform API key to track credit."
-                    : "No account yet.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
-            }
-
-            ForEach(states) { state in
-                AccountRow(state: state, now: now, showsName: states.count > 1)
-            }
         }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+        .background(Color.adaptive(0xFFFFFF, 0x2C2C2E), in: RoundedRectangle(cornerRadius: 12))
     }
+
+    private var heading: some View {
+        Text(provider.displayName).font(.system(size: 12, weight: .bold))
+    }
+}
+
+// The header and every gauge share a column boundary, including partial and missing readings.
+private enum UsageColumns {
+    static let label: CGFloat = 100
+    static let meter: CGFloat = 94
+    static let value: CGFloat = 67
+    static let headerGap: CGFloat = 5
 }
 
 private struct AccountRow: View {
     let state: UsageStore.AccountState
     let now: Date
-    /// With one account the provider heading already says everything; the name only earns its
-    /// line once there are several.
     let showsName: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if showsName {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: UsageColumns.headerGap) {
                 HStack(spacing: 6) {
-                    Text(state.account.displayName)
-                        .font(.system(size: 11, weight: .medium))
+                    Text(showsName ? state.account.displayName : state.account.provider.displayName)
+                        .font(.system(size: showsName ? 11 : 12, weight: .bold))
                         .lineLimit(1)
-                    if let plan = state.snapshot?.planLabel {
+                        .help(state.account.displayName)
+                    if showsName, let plan = state.snapshot?.planLabel {
                         Text(plan)
-                            .font(.system(size: 9))
+                            .font(.system(size: 8.5))
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
-                            .background(Color.secondary.opacity(0.15), in: Capsule())
+                            .background(Color.adaptive(0xEDEDED, 0x48484A), in: Capsule())
                     }
-                    Spacer()
-                    freshness
+                }
+                .frame(width: UsageColumns.label - UsageColumns.headerGap, alignment: .leading)
+                if let snapshot = state.snapshot {
+                    let grants = snapshot.activeResets(at: now)
+                    if grants.isEmpty, let known = snapshot.resetInventoryKnown {
+                        Text(known ? "No resets left" : "Free resets unavailable")
+                            .font(.system(size: 9)).foregroundStyle(.secondary)
+                            .help(known ? "No active resets reported." : "This sign-in did not report a reset balance.")
+                    } else {
+                        ResetDetails(grants: grants, now: now)
+                    }
+                }
+                Spacer(minLength: 0)
+                if state.isRefreshing {
+                    ProgressView().controlSize(.mini)
+                } else if let fetchedAt = state.snapshot?.fetchedAt {
+                    Text(Formatting.updatedPhrase(fetchedAt, from: now))
+                        .font(.system(size: 9))
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
                 }
             }
-
             if let snapshot = state.snapshot {
                 ForEach(snapshot.gauges) { gauge in
                     GaugeRow(gauge: gauge, now: now)
                 }
             }
-
-            if let errorText = state.errorText {
-                Label(errorText, systemImage: state.needsAttention
-                    ? "exclamationmark.triangle.fill"
-                    : "clock.arrow.circlepath")
+            if let error = state.errorText {
+                Label(error, systemImage: state.needsAttention ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
                     .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-            }
-
-            if !showsName, state.snapshot != nil {
-                HStack {
-                    Spacer()
-                    freshness
-                }
+                    .foregroundStyle(state.needsAttention ? Formatting.Severity.critical.color : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
+}
 
-    @ViewBuilder
-    private var freshness: some View {
-        if state.isRefreshing {
-            ProgressView()
-                .controlSize(.small)
-                .scaleEffect(0.6)
-        } else if let fetchedAt = state.snapshot?.fetchedAt {
-            Text(Formatting.updatedPhrase(fetchedAt, from: now))
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
+struct ResetDetails: View {
+    let grants: [UsageResetGrant]
+    let now: Date
+    @ViewState private var presented = false
+
+    var body: some View {
+        if !grants.isEmpty {
+            let count = grants.reduce(0) { $0 + $1.count }
+            let urgent = grants.contains { $0.expiresSoon(from: now) }
+            Button { presented.toggle() } label: {
+                HStack(spacing: 3) {
+                    Text(count == 1 ? "1 reset left" : "\(count) resets left")
+                    if urgent {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .accessibilityLabel("Expires within 48 hours")
+                    }
+                }
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Color.adaptive(0x9A5B00, 0xFFC66D))
+                .fixedSize()
+            }
+            .buttonStyle(.plain)
+            .help(grants.map(\.expiryDescription).joined(separator: "\n"))
+            .popover(isPresented: $presented) {
+                ResetExpiryList(grants: grants, now: now)
+            }
         }
+    }
+}
+
+struct ResetExpiryList: View {
+    let grants: [UsageResetGrant]
+    let now: Date
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            details.fixedSize(horizontal: false, vertical: true)
+            ScrollView { details }
+        }
+        .frame(width: 275)
+        .frame(maxHeight: 300)
+        .padding(14)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(grants.indices, id: \.self) { index in
+                let grant = grants[index]
+                if index > 0 { Divider() }
+                Text(grant.expiryDescription).font(.system(size: 13, weight: .semibold))
+                if let label = grant.label {
+                    Text(label).foregroundStyle(.secondary)
+                }
+                if grant.expiresSoon(from: now) {
+                    Label("Expires within 48 hours", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.adaptive(0x9A5B00, 0xFFC66D))
+                }
+                if grant.usableNow == false {
+                    Text("Not currently usable").foregroundStyle(.secondary)
+                }
+            }
+        }
+        .font(.system(size: 11))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -168,62 +272,53 @@ private struct GaugeRow: View {
     let now: Date
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             Text(gauge.label)
-                .font(.system(size: 11))
                 .foregroundStyle(.secondary)
-                .frame(width: 70, alignment: .leading)
                 .lineLimit(1)
-                .help(windowExplanation)
+                .frame(width: UsageColumns.label, alignment: .leading)
+                .help(gauge.label)
 
-            if case let .percentUsed(used) = gauge.kind {
-                meter(remainingFraction: max(0, 100 - used) / 100)
+            if let remaining = gauge.remainingPercent {
+                GeometryReader { proxy in
+                    Capsule().fill(Color.adaptive(0xD9D9D9, 0x535358))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(gauge.severity().meterColor)
+                                .frame(width: proxy.size.width * min(remaining, 100) / 100)
+                        }
+                }
+                .frame(width: UsageColumns.meter, height: 10)
+                .accessibilityHidden(true)
             } else {
-                Spacer()
+                Color.clear.frame(width: UsageColumns.meter, height: 1)
             }
-
             Text(valueText)
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .foregroundStyle(tint)
-
-            Text(gauge.resetsAt.map { Formatting.resetPhrase(to: $0, from: now) } ?? "")
-                .font(.system(size: 10).monospacedDigit())
-                .foregroundStyle(.tertiary)
-                .frame(width: 104, alignment: .trailing)
-                .lineLimit(1)
-        }
-    }
-
-    /// Fill represents what is *left*, so the bar empties as you use the quota.
-    private func meter(remainingFraction: Double) -> some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.secondary.opacity(0.18))
-                Capsule()
-                    .fill(tint)
-                    .frame(width: max(2, proxy.size.width * remainingFraction))
+                .fontWeight(.bold)
+                .foregroundStyle(gauge.severity().valueColor)
+                .padding(.leading, 9)
+                .monospacedDigit()
+                .frame(width: gauge.remainingPercent == nil ? nil : UsageColumns.value, alignment: .leading)
+            if let reset = gauge.resetsAt {
+                Text(Formatting.resetPhrase(to: reset, from: now))
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .help(reset.formatted())
+            } else {
+                Spacer(minLength: 0)
             }
         }
-        .frame(height: 5)
+        .font(.system(size: 10))
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+        .accessibilityElement(children: .combine)
     }
 
     private var valueText: String {
         switch gauge.kind {
-        case .percentUsed:
-            "\(gauge.compactDisplay) left"
-        case let .currency(amount, code):
-            Formatting.currency(amount, code: code)
+        case .percentUsed: "\(gauge.compactDisplay) left"
+        case let .currency(amount, code): Formatting.currency(amount, code: code)
         }
     }
-
-    private var windowExplanation: String {
-        switch gauge.kind {
-        case .percentUsed:
-            "Quota for the \(gauge.label) window"
-        case .currency:
-            "Remaining balance"
-        }
-    }
-
-    private var tint: Color { gauge.severity().color }
 }
