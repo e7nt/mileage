@@ -8,31 +8,41 @@ final class AccountsWindowController {
     private var window: NSWindow?
     private let store: UsageStore
     private let preferences: Preferences
+    private let navigation = AccountNavigation()
 
     init(store: UsageStore, preferences: Preferences) {
         self.store = store
         self.preferences = preferences
     }
 
-    func show() {
+    var isOpen: Bool {
+        window?.isVisible == true || window?.isMiniaturized == true
+    }
+
+    func show(provider: ProviderID? = nil) {
         if window == nil {
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 460, height: 460),
+                contentRect: NSRect(x: 0, y: 0, width: 746, height: 581),
                 styleMask: [.titled, .closable, .miniaturizable],
                 backing: .buffered,
                 defer: false
             )
-            window.title = "Accounts"
+            window.title = "Mileage Setup"
             window.isReleasedWhenClosed = false
-            window.center()
+
             window.contentView = NSHostingView(
-                rootView: AccountsView(store: store, preferences: preferences)
+                rootView: AccountsView(store: store, preferences: preferences, navigation: navigation) { [weak window] in
+                    window?.performClose(nil)
+                }
             )
+            window.center()
             self.window = window
         }
 
         // Bring the window forward; a menu-bar app has no Dock icon.
         NSApp.activate(ignoringOtherApps: true)
+        if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         window?.makeKeyAndOrderFront(nil)
+        if let provider { navigation.open(provider) }
     }
 }

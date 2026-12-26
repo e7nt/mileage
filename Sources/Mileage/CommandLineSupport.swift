@@ -5,25 +5,37 @@ import MileageCore
 /// diagnosing a provider without a UI, and as a smoke test in CI.
 @MainActor
 func runOnce() async {
-    let store = UsageStore()
+    let store = UsageStore(startPolling: false)
     await store.refreshAllAwaiting()
 
     for summary in store.providerSummaries {
         let states = store.states(for: summary.provider)
-        let worst = summary.gauge.map { " → bar shows \($0.compactDisplay)" } ?? ""
+        let worst = summary.gauge.map { " → tightest \($0.menuBarDescription)" } ?? ""
         print("\(summary.provider.displayName) (\(states.count) account(s))\(worst)")
 
         for state in states {
-            print("  \(state.account.displayName) [\(state.account.source.rawValue)]")
+            let source = summary.provider == .grok ? "local" : state.account.source.rawValue
+            print("  \(state.account.displayName) [\(source)]")
             for gauge in state.snapshot?.gauges ?? [] {
                 let reset = gauge.resetsAt.map { " · \(Formatting.resetPhrase(to: $0))" } ?? ""
-                let marker = gauge.isPrimary ? "*" : " "
+                let marker = gauge == state.menuBarGauge ? "*" : " "
                 switch gauge.kind {
                 case .percentUsed:
                     print("    \(marker) \(gauge.label): \(gauge.compactDisplay) left\(reset)")
                 case .currency:
                     print("    \(marker) \(gauge.label): \(gauge.compactDisplay)\(reset)")
                 }
+            }
+            let grants = state.snapshot?.activeResets(at: Date()) ?? []
+            if grants.isEmpty, let known = state.snapshot?.resetInventoryKnown {
+                print(known ? "      No resets left" : "      Reset count unknown")
+                if let explanation = state.snapshot?.missingResetExplanation(for: summary.provider) {
+                    print("      " + explanation)
+                }
+            }
+            for grant in grants {
+                let status = grant.usableNow == false ? " · not currently usable" : ""
+                print("      \(grant.expiryDescription)\(status)")
             }
             if let errorText = state.errorText {
                 print("    ! \(errorText)")

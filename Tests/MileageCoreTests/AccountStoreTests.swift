@@ -18,6 +18,60 @@ private func makeStore() throws -> (AccountStore, InMemorySecretStore, URL) {
 @Suite("Account store")
 @MainActor
 struct AccountStoreTests {
+    @Test("Grok is discovered after sign-in and follows the local source without duplicating accounts")
+    func discoverGrok() throws {
+        let (store, secrets, home) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(try store.adoptCLIAccounts(providers: [.grok], home: home).isEmpty)
+        let desktop = GrokDesktop(home: home)
+        try FileManager.default.createDirectory(at: desktop.root, withIntermediateDirectories: true)
+        try Data(#"{"signedIn":true}"#.utf8).write(to: desktop.root.appending(path: "desktop-status.json"))
+        let account = try #require(store.adoptCLIAccounts(providers: [.grok], home: home).first)
+        #expect(account.source == .cli)
+        #expect(account.provider == .grok)
+        try FileManager.default.createDirectory(at: home.appending(path: ".grok"), withIntermediateDirectories: true)
+        let login = #"{"https://auth.x.ai::personal":{"auth_mode":"oidc","key":"fake-secret"}}"#
+        try Data(login.utf8).write(to: home.appending(path: ".grok/auth.json"))
+        let reloaded = AccountStore(secrets: secrets, directory: home)
+        #expect(try reloaded.adoptCLIAccounts(providers: [.grok], home: home).isEmpty)
+        #expect(reloaded.accounts == [account])
+        #expect(try reloaded.tokens(for: account.id) == nil)
+        #expect(try LocalCLICredentials.grok(home: home).credential == .grokDesktop)
+        try Data(#"{"signedIn":false}"#.utf8).write(to: desktop.root.appending(path: "desktop-status.json"))
+        #expect(try LocalCLICredentials.grok(home: home).credential == .oauth(accessToken: "fake-secret", accountID: nil))
+    }
+
+    @Test("Display edits are scoped to one account and survive relaunch")
+    func accountMenuBarKeys() throws {
+        let (store, secrets, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let work = Account(provider: .claude, source: .cli)
+        let personal = Account(provider: .claude, source: .oauth, menuBarKey: "P")
+        try store.add(work)
+        try store.add(personal)
+        try store.updateDisplay(work.id, label: " Work ", menuBarKey: " Work ")
+        let reloaded = AccountStore(secrets: secrets, directory: directory)
+        #expect(reloaded.account(work.id)?.displayName == "Work")
+        #expect(reloaded.account(work.id)?.menuBarKey == "Wor")
+        #expect(reloaded.account(personal.id)?.menuBarKey == "P")
+
+        try reloaded.rename(personal.id, to: "Home")
+        #expect(reloaded.account(personal.id)?.menuBarKey == "P")
+        try reloaded.updateDisplay(work.id, label: nil, menuBarKey: " ")
+        #expect(reloaded.account(work.id)?.menuBarKey == nil)
+        #expect(reloaded.account(work.id)?.source == .cli)
+    }
+
+    @Test("A balance account's menu bar key is separate from its API key")
+    func balanceAccountKey() throws {
+        let (store, _, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let account = try store.addAPIKeyAccount(provider: .deepseek, key: "secret", menuBarKey: "DS")
+        #expect(store.account(account.id)?.menuBarKey == "DS")
+        #expect(try store.apiKey(for: account.id) == "secret")
+    }
+
     @Test("Accounts survive a reload, and secrets never enter the JSON file")
     func persistsMetadataNotSecrets() throws {
         let (store, secrets, directory) = try makeStore()

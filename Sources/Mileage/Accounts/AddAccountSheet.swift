@@ -2,123 +2,119 @@ import MileageCore
 import SwiftUI
 
 struct AddAccountSheet: View {
-    let flow: AddAccountFlow
+    @Bindable var flow: AddAccountFlow
     let store: UsageStore
+    let defaultKey: String
     let dismiss: () -> Void
 
+    private var busy: Bool { flow.phase == .working || flow.phase == .awaitingBrowser }
+    private var enteringCode: Bool { flow.provider == .claude && flow.startedClaude }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(flow.title)
-                .font(.headline)
-
-            TextField("Name (optional)", text: Bindable(flow).name)
-                .textFieldStyle(.roundedBorder)
-            Text("Claude does not report which account is which, so a name is the only way to tell several apart.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .opacity(flow.provider == .claude ? 1 : 0)
-
-            content
-
-            if case let .failed(message) = flow.phase {
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(Formatting.Severity.critical.color)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(flow.title).sheetHeading()
+            if !flow.provider.localOnly {
+                AccountFields(name: $flow.name, key: $flow.menuBarKey, defaultKey: defaultKey, provider: flow.provider)
+                    .disabled(busy)
             }
-
-            HStack {
+            VStack(alignment: .leading, spacing: 8) {
+                instructions
+                if case let .failed(message) = flow.phase {
+                    Text(message).foregroundStyle(Formatting.Severity.critical.color)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 20)
+            HStack(spacing: 14) {
+                if busy { ProgressView().controlSize(.small) }
                 Spacer()
                 Button("Cancel") {
                     flow.cancelCodex()
                     dismiss()
                 }
+                .disabled(flow.phase == .working)
+                .buttonStyle(SetupButton(width: 84))
+                .keyboardShortcut(.cancelAction)
+                Button(actionTitle, action: submit)
+                    .disabled(busy || (enteringCode && flow.pastedCode.isEmpty)
+                              || (flow.provider.usesAPIKey && flow.apiKey.isEmpty))
+                    .buttonStyle(SetupButton(width: flow.provider == .grok ? 130 : 100, primary: true))
+                    .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(18)
-        .frame(width: 420)
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch flow.provider {
-        case .claude: claude
-        case .codex: codex
-        case .deepseek, .openrouter: apiKeyForm
-        }
-    }
-
-    private var claude: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button("Open Anthropic sign-in…") { flow.startClaude() }
-
-            if flow.phase == .awaitingPaste || isPasteReady {
-                Text("Sign in, then paste the code the page gives you:")
-                    .font(.caption)
-                TextField("code#state", text: Bindable(flow).pastedCode)
-                    .textFieldStyle(.roundedBorder)
-                Button("Connect") {
-                    Task { if await flow.finishClaude(store: store) { dismiss() } }
+        .accountSheet()
+        .interactiveDismissDisabled(busy)
+        .task {
+            guard flow.provider.localOnly else { return }
+            while !Task.isCancelled {
+                do { try store.detectLocal([flow.provider]) } catch {
+                    flow.phase = .failed(error.localizedDescription)
+                    return
                 }
-                .disabled(flow.pastedCode.isEmpty || flow.phase == .working)
+                if !store.states(for: flow.provider).isEmpty { dismiss(); return }
+                try? await Task.sleep(for: .seconds(2))
             }
         }
     }
 
-    private var isPasteReady: Bool {
-        if case .failed = flow.phase { return true }
-        return false
-    }
-
-    private var codex: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            switch flow.phase {
-            case .awaitingBrowser:
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Waiting for the browser to finish sign-in…")
-                        .font(.caption)
-                }
-            case .working:
-                ProgressView().controlSize(.small)
-            default:
-                Button("Sign in with ChatGPT…") {
-                    Task { if await flow.startCodex(store: store) { dismiss() } }
-                }
-                Text("Opens your browser and returns automatically. Close any running `codex login` first — both use port \(CodexOAuth.callbackPort).")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
-        }
-    }
-
-    private var apiKeyForm: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SecureField(keyPlaceholder, text: Bindable(flow).apiKey)
-                .textFieldStyle(.roundedBorder)
-            Text("\(keyOrigin) Stored in your Keychain and validated before saving.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-            Button("Save") {
-                Task { if await flow.saveAPIKey(store: store) { dismiss() } }
-            }
-            .disabled(flow.apiKey.isEmpty || flow.phase == .working)
-        }
-    }
-
-    private var keyPlaceholder: String {
+    @ViewBuilder private var instructions: some View {
         switch flow.provider {
-        case .openrouter: "sk-or-…"
-        default: "sk-…"
+        case .claude:
+            if enteringCode {
+                HStack {
+                    Text("Paste the code from Anthropic.")
+                    Spacer()
+                    Button("Restart sign-in") { flow.startClaude() }.buttonStyle(.link)
+                }
+                .disabled(busy)
+                SecureField("code#state", text: $flow.pastedCode).accountField().disabled(busy)
+            } else {
+                Text("A name helps distinguish Claude accounts.\nSign In opens Anthropic in your browser.")
+            }
+        case .codex:
+            if flow.phase == .awaitingBrowser {
+                Text("Waiting for you to finish signing in with ChatGPT…")
+            } else {
+                Text("Sign In opens ChatGPT and returns automatically. Close any running codex login first. Both use port \(CodexOAuth.callbackPort).")
+            }
+        case .antigravity:
+            Text("Install the Antigravity CLI, then run agy in Terminal to sign in. Mileage reads the five-hour and weekly limits automatically.")
+            Text("Waiting for Antigravity…").foregroundStyle(.secondary).padding(.top, 12)
+        case .grok:
+            Text("Sign in to Grok Bot. With the same account in agent, Mileage checks usage and free resets automatically. Allow Keychain access if asked.")
+            Link("Grok CLI setup", destination: URL(string: "https://docs.grok.com/build/overview")!)
+            Text("Waiting for a local sign-in…").foregroundStyle(.secondary).padding(.top, 12)
+        case .deepseek, .openrouter:
+            SecureField(flow.provider == .openrouter ? "sk-or-…" : "sk-…", text: $flow.apiKey)
+                .accountField().disabled(busy)
+                .accessibilityLabel("API key")
+            Text(flow.provider == .openrouter
+                 ? "Use a key from openrouter.ai/settings/keys with permission to read credits."
+                 : "Create a key at platform.deepseek.com.")
+            Text("Mileage validates the key before saving it to Keychain.").font(.caption)
         }
     }
 
-    private var keyOrigin: String {
+    private var actionTitle: String {
+        if flow.provider == .antigravity { return "Done" }
+        if flow.provider == .grok { return "Open Grok Bot" }
+        if flow.provider.usesAPIKey { return "Save" }
+        return enteringCode ? "Connect" : "Sign In…"
+    }
+
+    private func submit() {
         switch flow.provider {
-        case .openrouter:
-            "Create one at openrouter.ai/settings/keys, allowed to read your credits."
-        default:
-            "Create one at platform.deepseek.com."
+        case .claude where !enteringCode: flow.startClaude()
+        case .claude: Task { if await flow.finishClaude(store: store) { dismiss() } }
+        case .codex: Task { if await flow.startCodex(store: store) { dismiss() } }
+        case .antigravity: dismiss()
+        case .grok:
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anysphere.sand") {
+                NSWorkspace.shared.open(url)
+            } else {
+                flow.phase = .failed("Grok Bot isn’t installed. You can also use the Grok CLI.")
+            }
+        case .deepseek, .openrouter: Task { if await flow.saveAPIKey(store: store) { dismiss() } }
         }
     }
 }

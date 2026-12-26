@@ -20,7 +20,9 @@ final class AddAccountFlow: Identifiable {
     let provider: ProviderID
     var phase: Phase = .start
     var name = ""
+    var menuBarKey = ""
     var pastedCode = ""
+    private(set) var startedClaude = false
     var apiKey = ""
 
     private var pkce = PKCE()
@@ -37,6 +39,8 @@ final class AddAccountFlow: Identifiable {
     // MARK: Claude
 
     func startClaude() {
+        startedClaude = true
+        pastedCode = ""
         pkce = PKCE()
         phase = .awaitingPaste
         NSWorkspace.shared.open(ClaudeOAuth.authorizationURL(pkce: pkce))
@@ -47,7 +51,7 @@ final class AddAccountFlow: Identifiable {
         do {
             let tokens = try await ClaudeOAuth.exchange(pastedCode: pastedCode, pkce: pkce)
             try store.accountStore.add(
-                Account(provider: .claude, source: .oauth, label: trimmedName),
+                Account(provider: .claude, source: .oauth, label: trimmedName, menuBarKey: menuBarKey),
                 tokens: tokens
             )
             store.syncStates()
@@ -84,7 +88,7 @@ final class AddAccountFlow: Identifiable {
             phase = .working
             let tokens = try await CodexOAuth.exchange(code: code, pkce: pkce)
             try store.accountStore.add(
-                Account(provider: .codex, source: .oauth, label: trimmedName),
+                Account(provider: .codex, source: .oauth, label: trimmedName, menuBarKey: menuBarKey),
                 tokens: tokens
             )
             store.syncStates()
@@ -120,7 +124,8 @@ final class AddAccountFlow: Identifiable {
             _ = try store.accountStore.addAPIKeyAccount(
                 provider: provider,
                 key: key,
-                label: trimmedName
+                label: trimmedName,
+                menuBarKey: menuBarKey
             )
             store.syncStates()
             return true

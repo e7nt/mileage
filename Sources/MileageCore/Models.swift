@@ -4,6 +4,8 @@ import Foundation
 public enum ProviderID: String, Codable, Sendable, CaseIterable, Identifiable {
     case claude
     case codex
+    case antigravity
+    case grok
     case deepseek
     case openrouter
 
@@ -13,6 +15,8 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable, Identifiable {
         switch self {
         case .claude: "Claude Code"
         case .codex: "Codex"
+        case .antigravity: "Antigravity"
+        case .grok: "Grok Bot"
         case .deepseek: "DeepSeek"
         case .openrouter: "OpenRouter"
         }
@@ -24,16 +28,20 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable, Identifiable {
         switch self {
         case .claude: "C"
         case .codex: "X"
+        case .antigravity: "A"
+        case .grok: "G"
         case .deepseek: "D"
         case .openrouter: "OR"
         }
     }
 
+    public var localOnly: Bool { self == .antigravity || self == .grok }
+
     /// Whether this provider is added by pasting a platform API key rather than by signing in.
     /// Decides the wording of the add flow and what the empty state suggests.
     public var usesAPIKey: Bool {
         switch self {
-        case .claude, .codex: false
+        case .claude, .codex, .antigravity, .grok: false
         case .deepseek, .openrouter: true
         }
     }
@@ -91,17 +99,38 @@ public struct UsageSnapshot: Sendable, Equatable {
     /// Who this account belongs to, when the provider tells us — the reliable way to tell
     /// several accounts of the same provider apart.
     public let accountLabel: String?
+    public let resetGrants: [UsageResetGrant]
+    /// Nil for providers without a separate inventory status.
+    public let resetInventoryKnown: Bool?
+    /// Some providers report an aggregate without identifying which individual grants apply.
+    public let applicableResetCount: Int?
+    public let isDesktopCache: Bool
+    public let cacheNotice: String?
+
+    public func needsCacheRefresh(at now: Date) -> Bool {
+        isDesktopCache && now.timeIntervalSince(fetchedAt) >= 15 * 60
+    }
 
     public init(
         gauges: [QuotaGauge],
         fetchedAt: Date,
         planLabel: String? = nil,
-        accountLabel: String? = nil
+        accountLabel: String? = nil,
+        resetGrants: [UsageResetGrant] = [],
+        resetInventoryKnown: Bool? = nil,
+        applicableResetCount: Int? = nil,
+        isDesktopCache: Bool = false,
+        cacheNotice: String? = nil
     ) {
         self.gauges = gauges
         self.fetchedAt = fetchedAt
         self.planLabel = planLabel
         self.accountLabel = accountLabel
+        self.resetGrants = resetGrants
+        self.resetInventoryKnown = resetInventoryKnown
+        self.applicableResetCount = applicableResetCount
+        self.isDesktopCache = isDesktopCache
+        self.cacheNotice = cacheNotice
     }
 
     public var primaryGauge: QuotaGauge? {
@@ -126,6 +155,9 @@ public enum ProviderCredential: Sendable, Equatable {
     case oauth(accessToken: String, accountID: String?)
     /// A long-lived platform API key.
     case apiKey(String)
+    /// Resolve the active Grok Bot account during the background poll.
+    case grokDesktop
+    case antigravityCLI
 }
 
 public protocol UsageProvider: Sendable {

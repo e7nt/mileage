@@ -54,15 +54,51 @@ CLI remain read-only. Mileage may refresh only the sign-ins it owns. See
 | --- | --- | --- |
 | Claude Code | `api.anthropic.com/api/oauth/usage` | 5 minutes |
 | Codex | `chatgpt.com/backend-api/wham/usage` | 3 minutes |
+| Antigravity | `~/.local/bin/agy usage --json` | 5 minutes |
+| Grok Bot | `api2.cursor.sh/aiserver.v1.DashboardService/GetSandUsageStatus`, compatible Grok CLI billing or desktop cache | 5 minutes |
 | DeepSeek | `api.deepseek.com/user/balance` | 15 minutes |
 | OpenRouter | `openrouter.ai/api/v1/credits` | 15 minutes |
 
-Claude and Codex use internal endpoints that can change without notice. DeepSeek
+### Banked resets
+
+- Codex reports the banked count in `rate_limit_reset_credits.available_count`.
+  `applicable_available_count` can be zero while the user still owns a reset.
+  When the count is positive, Mileage reads `GET /backend-api/wham/rate-limit-reset-credits`
+  on the same account. Only available rows contribute expiry dates. Missing details
+  leave the count visible.
+- Claude requests `/api/oauth/usage?at_wall=1`. When an eligible `cedar_ember`
+  program is present, each active reset grant supplies `resets_left` and optionally
+  `ends_at`. Recurring benefits and scheduled window renewals are separate.
+  A null or missing program supplies no banked balance.
+- Grok Bot uses the matching agent CLI access token to read a personal weekly
+  percentage and window end. When the status omits the count or reports a
+  positive count, read `ListSandBankedResets` for individual expiry dates.
+  An explicit zero skips the extra request. If details fail, retain any known
+  count. Reject mismatched subjects and discard results after an account switch.
+  Try personal Grok CLI billing only for the same subject or a standalone CLI login.
+  For the desktop cache fallback, check the signed-in
+  status, account slot, team, cache expiry and window end before displaying it.
+  Grok Bot 1.15.0 uses both legacy `.blob` and keyed `.kblob` files.
+  A compatible personal Grok CLI login uses the billing proxy and a separate
+  `grok.com/prod_mc_billing.ConsumerUiSvc/GetRemainingResets` query. Each distinct
+  unexpired grant counts once. The UI distinguishes a successful empty inventory
+  from a missing or failed response. Tests for this RPC use synthetic binary frames.
+- The app filters expired grants on the minute tick. No reset inventory is
+  persisted. Credentials follow the same rules as a usage request.
+- Antigravity CLI 1.6.1 returned scheduled quota buckets under
+  `command.data.groups[].buckets` from `agy usage --json`. Its `reset_time`
+  describes a quota window. Each remaining fraction becomes a separate gauge by group and window.
+  The subprocess has a 30-second timeout and runs from `/` with closed input. No banked inventory was present in that response.
+  DeepSeek and OpenRouter supply account balances only in the APIs used here.
+
+### Polling
+
+Claude, Codex and Grok use internal endpoints that can change without notice. DeepSeek
 and OpenRouter use their balance/credit APIs. Provider tests use captured responses
 with identifying data replaced. Update a fixture when a response format changes,
 then check the parser against it.
 
-Poll intervals vary by up to 20% to spread requests out. Temporary failures use
+Except for Grok Bot, poll intervals vary by up to 20% to spread requests out. Temporary failures use
 exponential backoff, normally capped at an hour; a longer provider `Retry-After`
 value takes precedence. Manual refresh is limited to once per account per 30 seconds.
 
@@ -89,8 +125,9 @@ This renders the current SwiftUI views with sample accounts into `docs/images/`.
 It builds a temporary package, uses an in-memory credential store, and does not
 open the installed app or contact providers. It requires macOS and Swift.
 
-The Accounts capture expands the scroll area so all providers are visible. These
-are view-content captures; they omit the macOS window frame.
+The light and dark previews show first-time setup and connected accounts.
+The screenshot tool supplies the title bar for offscreen captures. The app uses
+native macOS window controls.
 
 ## Build a release
 

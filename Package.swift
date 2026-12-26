@@ -12,7 +12,8 @@ let package = Package(
         .target(name: "MileageCore"),
         .executableTarget(
             name: "Mileage",
-            dependencies: ["MileageCore"]
+            dependencies: ["MileageCore"],
+            resources: [.process("Dividers")]
         ),
         .testTarget(
             name: "MileageCoreTests",

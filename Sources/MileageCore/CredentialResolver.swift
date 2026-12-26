@@ -24,7 +24,7 @@ public struct CredentialResolver {
     public func resolve(_ account: Account) async throws -> Resolved {
         switch account.source {
         case .cli:
-            return try resolveCLI(account)
+            return try await resolveCLI(account)
 
         case .oauth:
             guard var tokens = try store.tokens(for: account.id) else {
@@ -61,15 +61,20 @@ public struct CredentialResolver {
 
     // MARK: - Private
 
-    private func resolveCLI(_ account: Account) throws -> Resolved {
+    private func resolveCLI(_ account: Account) async throws -> Resolved {
         let discovered: LocalCLICredentials.Discovered
         switch account.provider {
         case .claude:
-            discovered = try LocalCLICredentials.claude()
+            discovered = try await LocalCLICredentials.readClaudeLogin()
+            try Task.checkCancellation()
             // Only Claude's file records an expiry; an expired one cannot be refreshed here.
             guard !discovered.isExpired else { throw ProviderError.unauthorized }
         case .codex:
             discovered = try LocalCLICredentials.codex()
+        case .antigravity:
+            discovered = try LocalCLICredentials.antigravity()
+        case .grok:
+            discovered = try LocalCLICredentials.grok()
         case .deepseek, .openrouter:
             throw ProviderError.missingCredentials("\(account.provider.displayName) has no CLI to read")
         }
@@ -84,7 +89,7 @@ public struct CredentialResolver {
                 refreshed = try await ClaudeOAuth.refresh(tokens, http: http)
             case .codex:
                 refreshed = try await CodexOAuth.refresh(tokens, http: http)
-            case .deepseek, .openrouter:
+            case .antigravity, .grok, .deepseek, .openrouter:
                 throw ProviderError.unauthorized
             }
         } catch {

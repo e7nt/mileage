@@ -83,7 +83,7 @@ public enum Formatting {
     /// The full phrase, so the grammar is built in one place rather than assembled at the call
     /// site — "3h 27m" on its own never says *what* happens in 3h 27m.
     public static func resetPhrase(to date: Date, from now: Date = Date()) -> String {
-        date <= now ? "resets now" : "resets in \(countdown(to: date, from: now))"
+        date <= now ? "renews now" : "renews in \(countdown(to: date, from: now))"
     }
 
     /// "updated 3m ago" — pairs with `relativeAge` so a bare timestamp never floats unlabelled.
@@ -111,6 +111,13 @@ public extension QuotaGauge {
             Formatting.percent(max(0, 100 - used))
         case let .currency(amount, code):
             Formatting.compactCurrency(amount, code: code)
+        }
+    }
+
+    var menuBarDescription: String {
+        switch kind {
+        case .percentUsed: "\(label) · \(compactDisplay) left"
+        case .currency: "\(label) · \(compactDisplay)"
         }
     }
 

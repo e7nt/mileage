@@ -10,6 +10,10 @@ what it does with them.
 | API keys and OAuth grants mileage obtained itself | macOS Keychain, service `com.e7nt.mileage`, one item (`secrets`) holding every account's secret by UUID |
 | Claude Code OAuth token (imported account) | **Not stored.** Read from Claude Code's own Keychain item or `~/.claude/.credentials.json` at poll time |
 | Codex OAuth token (imported account) | **Not stored.** Read from `~/.codex/auth.json` at poll time |
+| Antigravity | Runs `~/.local/bin/agy usage --json`. The CLI handles its own sign-in and may refresh it. Mileage never reads its credentials. |
+| Grok Bot desktop | Reads local sign-in status, active account slot and weekly usage cache. Mileage leaves the desktop secret store untouched. |
+| Grok Bot live | Reads the agent CLI access token from macOS Keychain (service `cursor-access-token`, account `cursor-user`). No refresh token is read. |
+| Grok CLI | Reads a personal OAuth access token from `~/.grok/auth.json` at poll time. Mileage never stores or refreshes it. |
 
 Account metadata, including names and provider-reported email addresses, is plain JSON at
 `~/Library/Application Support/Mileage/accounts.json`. Tokens and API keys are excluded from
@@ -40,14 +44,13 @@ network — for exactly one callback, then stops.
 
 ## What mileage will not do
 
-**It never writes to your CLI credential files, and never refreshes their tokens.**
+**Mileage never writes to CLI credential files or refreshes imported tokens itself.**
 
 This is the most important safety property. Anthropic and OpenAI both rotate refresh tokens: a
 successful refresh can invalidate the token the CLI still holds. A status icon quietly signing
 you out of Claude Code or Codex would be a far worse outcome than a stale reading, so mileage
-declines to refresh credentials it does not own. Credentials are re-read on every poll instead —
-the CLI keeps them current through normal use — and an expired token surfaces as a prompt to run
-the CLI once.
+declines to refresh credentials it does not own. Mileage checks for updated credentials as the CLI keeps them current through normal use.
+An expired login may require signing in to the CLI again.
 
 Accounts added directly to Mileage have independent OAuth grants that Mileage owns and may
 refresh. Imported CLI accounts keep the read-only rule.
@@ -55,7 +58,25 @@ refresh. Imported CLI accounts keep the read-only rule.
 ## Network
 
 Usage requests go to `api.anthropic.com`, `chatgpt.com`, `api.deepseek.com` and `openrouter.ai`.
+The Antigravity CLI manages its own provider requests and local state. Mileage supplies no prompt and ignores diagnostic logs.
+
+For live Grok Bot usage, Mileage checks the agent token’s subject against the active
+personal Grok Bot account slot. The server authenticates the token. Only
+`api2.cursor.sh` receives it, for read-only `GetSandUsageStatus` and
+`ListSandBankedResets` requests. Grok requests use an ephemeral session with
+cookies and redirects disabled. The agent access token stays in memory while
+Mileage runs. Each poll checks Keychain metadata for removal or replacement.
+After access is denied, only a manual refresh or relaunch retries the permission request.
+
+For a supported Grok CLI sign-in, Mileage reads usage from `cli-chat-proxy.grok.com`
+and queries `GetRemainingResets` on `grok.com` with the same bearer. The read-only
+query uses an empty gRPC-Web POST. It sends no browser cookies and discards reset IDs
+after deduplication. A desktop cache fallback never incorporates reset data from another source.
+
 Requests include the credentials needed to authenticate with the selected provider.
+Mileage reads free reset grants with the Claude usage response. For Codex accounts
+with banked resets, it also reads expiry details from the same account on
+`chatgpt.com` using a GET request. Mileage never redeems resets or purchases credits.
 
 Direct sign-in also uses `claude.ai` and `console.anthropic.com` for Claude, or
 `auth.openai.com` for Codex. Browser sign-in can follow the provider's login redirects.

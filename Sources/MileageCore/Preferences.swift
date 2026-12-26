@@ -8,7 +8,11 @@ public final class Preferences {
     public var onChange: (() -> Void)?
 
     /// Longer than this and one provider starts crowding the others out of the bar.
-    public static let maxGlyphLength = 3
+    public nonisolated static let maxGlyphLength = 3
+
+    public nonisolated static func normalizedGlyph(_ glyph: String) -> String {
+        String(glyph.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxGlyphLength))
+    }
 
     /// How much the menu bar shows. Every level shows the same underlying data — the popover
     /// always has all of it — this only decides how much is worth the width.
@@ -31,8 +35,8 @@ public final class Preferences {
 
         public var explanation: String {
             switch self {
-            case .tightest: "Narrowest. Shows only what will stop you first."
-            case .perAccount: "One number per account, each its own tightest window."
+            case .tightest: "Shows the lowest remaining quota or balance for each provider. Hover over the menu bar to see which account and window it comes from."
+            case .perAccount: "Shows the lowest remaining quota or balance for each account."
             case .everything: "Widest. Every window of every account, split by |."
             }
         }
@@ -71,9 +75,7 @@ public final class Preferences {
 
     public func setBarGlyph(_ glyph: String, for provider: ProviderID) {
         // Count in Characters, not scalars, so a multi-scalar emoji counts as one.
-        let trimmed = String(
-            glyph.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxGlyphLength)
-        )
+        let trimmed = Self.normalizedGlyph(glyph)
         if trimmed.isEmpty {
             defaults.removeObject(forKey: key(provider))
         } else {

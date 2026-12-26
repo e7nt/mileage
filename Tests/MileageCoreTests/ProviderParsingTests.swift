@@ -314,10 +314,10 @@ struct FormattingTests {
     @Test("Reset phrases say what the number means, in any tense")
     func resetPhrase() {
         let now = Date(timeIntervalSince1970: 1_000_000)
-        #expect(Formatting.resetPhrase(to: now.addingTimeInterval(12420), from: now) == "resets in 3h 27m")
+        #expect(Formatting.resetPhrase(to: now.addingTimeInterval(12420), from: now) == "renews in 3h 27m")
         // A reset time in the past means our snapshot is stale, not that time is negative.
-        #expect(Formatting.resetPhrase(to: now.addingTimeInterval(-60), from: now) == "resets now")
-        #expect(Formatting.resetPhrase(to: now, from: now) == "resets now")
+        #expect(Formatting.resetPhrase(to: now.addingTimeInterval(-60), from: now) == "renews now")
+        #expect(Formatting.resetPhrase(to: now, from: now) == "renews now")
     }
 
     @Test("Freshness reads as a labelled age, not a bare duration")
