@@ -115,6 +115,14 @@ those before sharing it. `--version` prints the bundle version without polling.
 Most tests use in-memory secrets and canned HTTP responses. The Keychain adapter
 suite uses disposable test items and skips itself when Keychain writes are unavailable.
 
+## App artwork
+
+The signed app uses `Resources/Mileage.icns` for Finder and Spotlight. The SwiftPM
+bundle holds the light and dark wordmarks, the template menu bar symbol and the
+setup icon in `Sources/Mileage/Brand`. Keep the monochrome symbol transparent
+so macOS can recolor it. Check the installed app as well as the SwiftPM build
+because their resource bundle locations differ.
+
 ## Update screenshots
 
 ```sh

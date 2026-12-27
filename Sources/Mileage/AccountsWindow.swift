@@ -27,7 +27,7 @@ final class AccountsWindowController {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "Mileage Setup"
+            window.title = "Mileage Accounts"
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.isOpaque = false

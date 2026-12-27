@@ -189,7 +189,7 @@ final class UsageStore {
             guard let first = accounts.first else { return nil }
 
             switch detail {
-            case .tightest:
+            case .tightest, .iconOnly:
                 // The single worst gauge anywhere in this provider — across accounts *and*
                 // windows, so a nearly-exhausted weekly limit cannot hide behind a healthy
                 // session window.

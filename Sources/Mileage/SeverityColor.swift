@@ -32,17 +32,21 @@ extension Color {
 }
 
 extension Formatting.Severity {
-    var meterColor: Color {
+    var meterFill: AnyShapeStyle {
         switch self {
-        case .healthy: .adaptive(0x34C759, 0x34C759)
-        case .warning: .adaptive(0xFF9F0A, 0xFF9F0A)
-        case .critical: .adaptive(0xFF3B30, 0xFF3B30)
+        case .healthy:
+            AnyShapeStyle(LinearGradient(colors: [.adaptive(0x008D87, 0x00B7B9), .adaptive(0x00C5A0, 0x62FFDF)],
+                                         startPoint: .leading, endPoint: .trailing))
+        case .warning:
+            AnyShapeStyle(Color.orange)
+        case .critical:
+            AnyShapeStyle(Color.red)
         }
     }
 
     var valueColor: Color {
         switch self {
-        case .healthy: .adaptive(0x236A35, 0x72DB96)
+        case .healthy: .adaptive(0x00685D, 0x62FFDF)
         case .warning: .adaptive(0x8F4A00, 0xFFB454)
         case .critical: .adaptive(0xB8413C, 0xFF6961)
         }

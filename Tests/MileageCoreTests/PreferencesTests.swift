@@ -14,6 +14,24 @@ private func makePreferences() -> (Preferences, UserDefaults, String) {
 @Suite("Menu bar glyph preferences")
 @MainActor
 struct PreferencesTests {
+    @Test("Icon only is opt-in, survives relaunch and preserves custom keys")
+    func compactMenuBar() {
+        let (preferences, defaults, suite) = makePreferences()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(preferences.barDetail == .tightest)
+        preferences.setBarGlyph("W", for: .claude)
+        var redraws = 0
+        preferences.onChange = { redraws += 1 }
+        preferences.barDetail = .iconOnly
+        let reloaded = Preferences(defaults: defaults)
+        #expect(reloaded.barDetail == .iconOnly)
+        #expect(reloaded.barGlyph(for: .claude) == "W")
+        #expect(redraws == 1)
+        preferences.barDetail = .everything
+        #expect(reloaded.barDetail == .everything)
+        #expect(redraws == 2)
+    }
+
     @Test("Falls back to the built-in glyph until the user picks one")
     func defaultsUntilOverridden() {
         let (preferences, defaults, suite) = makePreferences()

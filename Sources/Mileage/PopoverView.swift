@@ -11,11 +11,13 @@ struct PopoverView: View {
         TimelineView(.everyMinute) { _ in
             let now = Date()
             VStack(spacing: 0) {
+                header
+                Divider()
                 ViewThatFits(in: .vertical) {
                     sections(now: now).fixedSize(horizontal: false, vertical: true)
                     ScrollView { sections(now: now) }
                 }
-                .frame(maxHeight: 560)
+                .frame(maxHeight: 530)
                 Divider()
                 footer
             }
@@ -23,6 +25,19 @@ struct PopoverView: View {
         .frame(width: 380)
         // Give small labels a consistent contrast floor over saturated backgrounds.
         .background(.background.opacity(0.22))
+    }
+
+    private var header: some View {
+        HStack {
+            MileageWordmark()
+            Spacer()
+            Button("Refresh", systemImage: "arrow.clockwise") { store.refreshAllNow() }
+                .windowButton()
+                .keyboardShortcut("r")
+                .help("Refresh all accounts")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
     private func sections(now: Date) -> some View {
@@ -40,36 +55,28 @@ struct PopoverView: View {
                                 now: now, openAccounts: openAccounts)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 3)
     }
 
     private var footer: some View {
         HStack(spacing: 10) {
-            Button("Refresh", systemImage: "arrow.clockwise") { store.refreshAllNow() }
-            Spacer(minLength: 0)
             Button("Manage Accounts…", systemImage: "person.crop.circle") { openAccounts(nil) }
+                .keyboardShortcut(",")
             Spacer(minLength: 0)
             Button("Quit") { NSApplication.shared.terminate(nil) }
         }
         .windowButton()
         .controlSize(.regular)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 }
 
 private struct SectionRule: View {
     @Environment(\.colorScheme) private var scheme
 
-    private static let light = load("DividerLight")
-    private static let dark = load("DividerDark")
-
-    private static func load(_ name: String) -> NSImage? {
-        // Older SwiftPM accessors only search beside the executable, outside Contents/Resources.
-        let bundle = Bundle.main.url(forResource: "Mileage_Mileage", withExtension: "bundle")
-            .flatMap(Bundle.init(url:)) ?? .module
-        return bundle.url(forResource: name, withExtension: "svg").flatMap(NSImage.init(contentsOf:))
-    }
+    private static let light = MileageBrand.image("DividerLight")
+    private static let dark = MileageBrand.image("DividerDark")
 
     var body: some View {
         if let image = scheme == .dark ? Self.dark : Self.light {
@@ -94,17 +101,18 @@ private struct ProviderSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if states.isEmpty {
-                HStack {
-                    heading
+                HStack(spacing: 0) {
+                    heading.frame(width: UsageColumns.label, alignment: .leading)
+                    Text(provider.usesAPIKey ? "Balance · API key" : "No account yet")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Add…") { openAccounts(provider) }
+                    Button("Add…", systemImage: "plus") { openAccounts(provider) }
                         .accessibilityLabel("Add \(provider.displayName)")
-                        .buttonStyle(.link)
-                        .font(.system(size: 11))
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.small)
                 }
-                Text(provider.usesAPIKey ? "Add an API key to track credit." : "No account yet.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
             } else {
                 if states.count > 1 { heading }
                 ForEach(states) { state in
@@ -113,8 +121,8 @@ private struct ProviderSection: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 
     private var heading: some View {
@@ -255,7 +263,10 @@ struct ResetDetails: View {
                     }
                 }
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color.adaptive(0x713F00, 0xFFDB94))
+                .foregroundStyle(urgent ? Color.adaptive(0x713F00, 0xFFDB94) : Color.adaptive(0x1849B5, 0x98EBD9))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background((urgent ? Color.orange : Color.adaptive(0x246AFF, 0x07DABB)).opacity(0.13), in: Capsule())
             }
             .buttonStyle(.plain)
             .help(grants.map(\.expiryDescription).joined(separator: "\n"))
@@ -319,7 +330,7 @@ private struct GaugeRow: View {
                 GeometryReader { proxy in
                     Capsule().fill(Color.primary.opacity(0.13))
                         .overlay(alignment: .leading) {
-                            Capsule().fill(gauge.severity().meterColor)
+                            Capsule().fill(gauge.severity().meterFill)
                                 .frame(width: proxy.size.width * min(remaining, 100) / 100)
                         }
                 }

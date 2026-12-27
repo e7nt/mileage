@@ -22,6 +22,7 @@ final class StatusItemController {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
         popover.behavior = .transient
+        statusItem.button?.image = MileageBrand.menuIcon
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover)
 
@@ -42,7 +43,10 @@ final class StatusItemController {
     private func render() {
         guard let button = statusItem.button else { return }
         let segments = store.barSegments(detail: preferences.barDetail)
-        button.attributedTitle = barTitle(segments)
+        let compact = segments.isEmpty || preferences.barDetail == .iconOnly
+        let iconOnly = compact && button.image != nil
+        button.imagePosition = iconOnly ? .imageOnly : .imageLeading
+        button.attributedTitle = iconOnly ? NSAttributedString(string: "") : barTitle(segments)
         button.toolTip = tooltip(segments)
         button.setAccessibilityLabel(button.toolTip)
     }
@@ -89,7 +93,7 @@ final class StatusItemController {
         }
 
         if result.length == 0 {
-            return NSAttributedString(string: "mileage", attributes: [.font: font])
+            return NSAttributedString(string: "Mileage", attributes: [.font: font])
         }
         return result
     }
@@ -109,7 +113,7 @@ final class StatusItemController {
     private func tooltip(_ segments: [UsageStore.BarSegment]) -> String {
         guard !segments.isEmpty else { return "Mileage · Click to connect an account" }
         let heading = switch preferences.barDetail {
-        case .tightest: "Lowest remaining quota or balance per provider"
+        case .tightest, .iconOnly: "Lowest remaining quota or balance per provider"
         case .perAccount: "Lowest remaining quota or balance per account"
         case .everything: "Remaining quotas and balances in menu bar order"
         }
@@ -126,7 +130,7 @@ final class StatusItemController {
                 return header + " — " + parts.joined(separator: " | ")
             }
         }
-        return ([heading] + lines).joined(separator: "\n")
+        return (["Mileage · " + heading] + lines).joined(separator: "\n")
     }
 
     // MARK: - Interaction

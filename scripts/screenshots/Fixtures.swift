@@ -174,4 +174,7 @@ crowded.states = (1...16).map { sample(.claude, name: "Long account name number 
 let crowdedHost = NSHostingController(rootView: PopoverView(store: crowded, openAccounts: { _ in }))
 let crowdedSize = crowdedHost.view.fittingSize
 print("Long account list: \(crowdedSize)")
-precondition(crowdedSize.width == 380 && (500...610).contains(crowdedSize.height))
+// The wordmark and actions stay pinned around a scrollable 530-point body.
+precondition(crowdedSize.width == 380 && (580...640).contains(crowdedSize.height))
+precondition(MileageBrand.wordmark?.isValid == true && MileageBrand.reverse?.isValid == true)
+precondition(MileageBrand.appIcon?.isValid == true && MileageBrand.menuIcon?.isTemplate == true)

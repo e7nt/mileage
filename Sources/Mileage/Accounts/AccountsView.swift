@@ -37,11 +37,26 @@ struct AccountsView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(store.states.isEmpty ? "Set up Mileage" : "Accounts")
-                    .font(.system(size: 26, weight: .semibold))
-                Text("Keep an eye on usage and balances from your menu bar.")
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 6)
+                HStack(spacing: 12) {
+                    if let icon = MileageBrand.appIcon {
+                        Image(nsImage: icon)
+                            .resizable()
+                            .frame(width: 76, height: 76)
+                            .accessibilityHidden(true)
+                            .padding(.leading, -7)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(store.states.isEmpty ? "Set up Mileage" : "Mileage accounts")
+                            .font(.system(size: 24, weight: .semibold))
+                        Text(store.states.isEmpty
+                             ? "Connect an account to track usage from your menu bar."
+                             : "Manage sign-ins and customize your menu bar keys.")
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Button("Menu Bar…", systemImage: "menubar.rectangle") { navigation.showPreferences = true }
+                        .windowButton()
+                }
                 VStack(spacing: 0) {
                     ForEach(ProviderID.allCases) { service in
                         if service != ProviderID.allCases.first { Divider() }
@@ -53,29 +68,25 @@ struct AccountsView: View {
                 .padding(.vertical, 4)
                 .background(.background.opacity(0.36), in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator, lineWidth: 0.5))
-                .padding(.top, 22)
-                Text("Manage your accounts and customize their menu bar keys.\nCLI credentials are read-only. API keys are stored in Keychain.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(3)
-                    .padding(.top, 11)
+                .padding(.top, 16)
             }
             .padding(.horizontal, 36)
-            .padding(.top, 14)
-            .padding(.bottom, 14)
+            .padding(.top, 10)
 
             HStack(spacing: 12) {
-                Button("Menu Bar…", systemImage: "menubar.rectangle") { navigation.showPreferences = true }
-                    .windowButton()
+                Label("Mileage reads CLI sign-ins and stores API keys in Keychain.", systemImage: "lock")
+                    .foregroundStyle(.secondary)
+                    .font(.callout)
                 Spacer()
                 if store.states.isEmpty {
                     Button("Set Up Later", action: close)
                         .windowButton()
                         .keyboardShortcut(.cancelAction)
+                } else {
+                    Button("Done", action: close)
+                        .windowButton(primary: true)
+                        .keyboardShortcut(.defaultAction)
                 }
-                Button("Done", action: close)
-                    .windowButton(primary: true)
-                    .keyboardShortcut(.defaultAction)
             }
             .font(.system(size: 13))
             .padding(.horizontal, 36)
@@ -126,11 +137,14 @@ struct AccountsView: View {
                 .fontWeight(.semibold)
                 .frame(width: 173, alignment: .leading)
             if accounts.isEmpty {
-                switch service {
-                case .antigravity: Text("Usage · agy CLI")
-                case .grok: Text("Usage · Grok Bot or CLI")
-                default: Text(service.usesAPIKey ? "Balance · API key" : "Usage · Sign in")
+                Group {
+                    switch service {
+                    case .antigravity: Text("Usage · agy CLI")
+                    case .grok: Text("Usage · Grok Bot or CLI")
+                    default: Text(service.usesAPIKey ? "Balance · API key" : "Usage · Sign in")
+                    }
                 }
+                .foregroundStyle(.secondary)
             } else {
                 Text(summary).lineLimit(1).help(summary)
                 if accounts.count == 1, let snapshot = accounts.first?.snapshot {
@@ -161,10 +175,19 @@ private struct MenuBarSection: View {
 
     @ViewState private var detail: Preferences.BarDetail = .tightest
 
+    private var sampleValues: String {
+        switch detail {
+        case .tightest: "C 55%·   X 84%"
+        case .perAccount: "W 55%   P 72%   X 84%"
+        case .everything: "W 55%|80%   P 72%|90%   X 84%|96%"
+        case .iconOnly: ""
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Menu bar")
-                .font(.headline)
+                .font(.title2.weight(.semibold))
 
             Picker("", selection: $detail) {
                 ForEach(Preferences.BarDetail.allCases, id: \.self) { option in
@@ -175,13 +198,15 @@ private struct MenuBarSection: View {
             .labelsHidden()
 
             Text(detail.explanation)
+                .fixedSize(horizontal: false, vertical: true)
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            Text("Everything is always in the popover — this only decides how much is worth the menu bar's width.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Text("Example").font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                MenuBarExample(values: sampleValues)
+            }
         }
         .onAppear { detail = preferences.barDetail }
         .onChange(of: detail) { _, new in preferences.barDetail = new }

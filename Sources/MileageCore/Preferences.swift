@@ -24,12 +24,15 @@ public final class Preferences {
         case perAccount
         /// Every window of every account.
         case everything
+        /// Keep the detailed tooltip available in the smallest menu bar footprint.
+        case iconOnly
 
         public var displayName: String {
             switch self {
             case .tightest: "Tightest limit"
             case .perAccount: "One per account"
             case .everything: "Every window"
+            case .iconOnly: "Icon only"
             }
         }
 
@@ -37,7 +40,8 @@ public final class Preferences {
             switch self {
             case .tightest: "Shows the lowest remaining quota or balance for each provider. Hover over the menu bar to see which account and window it comes from."
             case .perAccount: "Shows the lowest remaining quota or balance for each account."
-            case .everything: "Widest. Every window of every account, split by |."
+            case .everything: "Shows all quota windows for each account, separated by a vertical bar."
+            case .iconOnly: "Hover over the Mileage icon for each provider’s lowest remaining quota or balance."
             }
         }
     }

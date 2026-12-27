@@ -22,7 +22,7 @@ enum EditMenu {
         let appMenu = NSMenu()
         appItem.submenu = appMenu
         appMenu.addItem(
-            withTitle: "Quit mileage",
+            withTitle: "Quit Mileage",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
