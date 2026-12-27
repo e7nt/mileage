@@ -37,53 +37,53 @@ struct AccountsView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Set up Mileage")
+                Text(store.states.isEmpty ? "Set up Mileage" : "Accounts")
                     .font(.system(size: 26, weight: .semibold))
                 Text("Keep an eye on usage and balances from your menu bar.")
-                    .padding(.top, 13)
-                Text("Connect accounts")
-                    .fontWeight(.semibold)
-                    .padding(.top, 34)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 6)
                 VStack(spacing: 0) {
                     ForEach(ProviderID.allCases) { service in
+                        if service != ProviderID.allCases.first { Divider() }
                         providerRow(service)
                     }
                 }
                 .id(glyphRevision)
-                .padding(.horizontal, 28)
-                .padding(.vertical, 12)
-                .background(Color.adaptive(0xFFFFFF, 0x333335), in: RoundedRectangle(cornerRadius: 12))
-                .padding(.top, 16)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 4)
+                .background(.background.opacity(0.36), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator, lineWidth: 0.5))
+                .padding(.top, 22)
                 Text("Manage your accounts and customize their menu bar keys.\nCLI credentials are read-only. API keys are stored in Keychain.")
-                    .font(.system(size: 13))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                     .lineSpacing(3)
                     .padding(.top, 11)
             }
-            .padding(.horizontal, 75)
-            .padding(.top, 33)
+            .padding(.horizontal, 36)
+            .padding(.top, 14)
             .padding(.bottom, 14)
 
-            Divider()
             HStack(spacing: 12) {
-                Button("Menu Bar…") { navigation.showPreferences = true }
-                    .buttonStyle(SetupButton(width: 101))
+                Button("Menu Bar…", systemImage: "menubar.rectangle") { navigation.showPreferences = true }
+                    .windowButton()
                 Spacer()
                 if store.states.isEmpty {
                     Button("Set Up Later", action: close)
-                        .buttonStyle(SetupButton(width: 101))
+                        .windowButton()
                         .keyboardShortcut(.cancelAction)
                 }
                 Button("Done", action: close)
-                    .buttonStyle(SetupButton(primary: true))
+                    .windowButton(primary: true)
                     .keyboardShortcut(.defaultAction)
             }
             .font(.system(size: 13))
-            .padding(.horizontal, 49)
+            .padding(.horizontal, 36)
             .padding(.vertical, 16)
         }
         .font(.system(size: 14))
         .frame(width: 746)
-        .background(Color.adaptive(0xF5F5F7, 0x252526))
+        .background { SetupBackdrop().ignoresSafeArea() }
         .sheet(item: $navigation.provider, onDismiss: navigation.sheetClosed) { service in
             ProviderSheet(store: store, provider: service, defaultKey: preferences.barGlyph(for: service))
         }
@@ -105,12 +105,13 @@ struct AccountsView: View {
                 HStack {
                     Spacer()
                     Button("Done") { navigation.showPreferences = false }
-                        .buttonStyle(SetupButton(primary: true))
+                        .windowButton(primary: true)
                         .keyboardShortcut(.defaultAction)
                 }
             }
             .padding(28)
             .frame(width: 430)
+            .presentationBackground(.regularMaterial)
         }
     }
 
@@ -141,27 +142,16 @@ struct AccountsView: View {
                 }
             }
             Spacer(minLength: 10)
-            Button(accounts.isEmpty ? "Add…" : "Manage") { navigation.open(service) }
-                .buttonStyle(SetupButton(width: 72))
-                .accessibilityLabel("\(accounts.isEmpty ? "Add" : "Manage") \(service.displayName) accounts")
+            Button {
+                navigation.open(service)
+            } label: {
+                Text(accounts.isEmpty ? "Add…" : "Manage").frame(minWidth: 54)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .accessibilityLabel("\(accounts.isEmpty ? "Add" : "Manage") \(service.displayName) accounts")
         }
-        .frame(height: 46)
-    }
-}
-
-struct SetupButton: ButtonStyle {
-    var width: CGFloat = 100
-    var primary = false
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .frame(width: width, height: 28)
-            .foregroundStyle(primary ? Color.white : Color.primary)
-            .background(primary ? Color.accentColor : Color.adaptive(0xECECEE, 0x515154),
-                        in: RoundedRectangle(cornerRadius: 6))
-            .contentShape(Rectangle())
-            .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.5)
+        .frame(height: 50)
     }
 }
 

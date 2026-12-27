@@ -17,14 +17,13 @@ extension View {
             .padding(.bottom, 27)
             .frame(width: 494)
             .frame(minHeight: 382, alignment: .topLeading)
-            .background(Color.adaptive(0xFFFFFF, 0x333335))
+            .presentationBackground(.regularMaterial)
     }
 
     func accountField(height: CGFloat = 32) -> some View {
-        textFieldStyle(.plain)
-            .padding(.horizontal, 12)
-            .frame(height: height)
-            .background(Color.adaptive(0xF4F4F5, 0x414144), in: RoundedRectangle(cornerRadius: 6))
+        textFieldStyle(.roundedBorder)
+            .controlSize(.large)
+            .frame(minHeight: height)
     }
 }
 

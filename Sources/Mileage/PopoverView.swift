@@ -12,20 +12,21 @@ struct PopoverView: View {
             let now = Date()
             VStack(spacing: 0) {
                 ViewThatFits(in: .vertical) {
-                    cards(now: now).fixedSize(horizontal: false, vertical: true)
-                    ScrollView { cards(now: now) }
+                    sections(now: now).fixedSize(horizontal: false, vertical: true)
+                    ScrollView { sections(now: now) }
                 }
                 .frame(maxHeight: 560)
-                SectionRule()
+                Divider()
                 footer
             }
         }
         .frame(width: 380)
-        .background(Color.adaptive(0xF1F2F5, 0x1C1C1E))
+        // Give small labels a consistent contrast floor over saturated backgrounds.
+        .background(.background.opacity(0.22))
     }
 
-    private func cards(now: Date) -> some View {
-        VStack(spacing: 5) {
+    private func sections(now: Date) -> some View {
+        VStack(spacing: 0) {
             if let problem = store.storeProblem {
                 Label(problem, systemImage: "exclamationmark.octagon.fill")
                     .font(.system(size: 10))
@@ -34,27 +35,26 @@ struct PopoverView: View {
                     .padding(.horizontal, 14)
             }
             ForEach(ProviderID.allCases) { provider in
-                if provider != ProviderID.allCases.first { SectionRule() }
+                if provider != ProviderID.allCases.first { SectionRule().padding(.horizontal, 16) }
                 ProviderSection(provider: provider, states: store.states(for: provider),
                                 now: now, openAccounts: openAccounts)
-                    .padding(.horizontal, 8)
             }
         }
         .padding(.vertical, 6)
     }
 
     private var footer: some View {
-        ZStack {
-            HStack {
-                Button("Refresh") { store.refreshAllNow() }
-                Spacer()
-                Button("Quit") { NSApplication.shared.terminate(nil) }
-            }
-            Button("Manage Accounts…") { openAccounts(nil) }
+        HStack(spacing: 10) {
+            Button("Refresh", systemImage: "arrow.clockwise") { store.refreshAllNow() }
+            Spacer(minLength: 0)
+            Button("Manage Accounts…", systemImage: "person.crop.circle") { openAccounts(nil) }
+            Spacer(minLength: 0)
+            Button("Quit") { NSApplication.shared.terminate(nil) }
         }
-        .buttonStyle(FooterButtonStyle())
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
+        .windowButton()
+        .controlSize(.regular)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
     }
 }
 
@@ -74,25 +74,14 @@ private struct SectionRule: View {
     var body: some View {
         if let image = scheme == .dark ? Self.dark : Self.light {
             Image(nsImage: image)
+                .renderingMode(.template)
                 .resizable()
-                .frame(width: 380, height: 0.5)
+                .foregroundStyle(.separator)
+                .frame(height: 0.5)
                 .accessibilityHidden(true)
         } else {
             Divider()
         }
-    }
-}
-
-private struct FooterButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(Color.adaptive(0x424750, 0xD1D1D6))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(.primary.opacity(configuration.isPressed ? 0.1 : 0))
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.adaptive(0xC7CBD1, 0xD1D1D6), lineWidth: 0.5))
-            .contentShape(Rectangle())
     }
 }
 
@@ -123,21 +112,20 @@ private struct ProviderSection: View {
                 }
             }
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-        .background(Color.adaptive(0xFFFFFF, 0x2C2C2E), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var heading: some View {
-        Text(provider.displayName).font(.system(size: 12, weight: .bold))
+        Text(provider.displayName).font(.system(size: 13, weight: .semibold))
     }
 }
 
 // The header and every gauge share a column boundary, including partial and missing readings.
 private enum UsageColumns {
-    static let label: CGFloat = 100
-    static let meter: CGFloat = 94
+    static let label: CGFloat = 106
+    static let meter: CGFloat = 86
     static let value: CGFloat = 67
     static let headerGap: CGFloat = 5
 }
@@ -152,17 +140,17 @@ private struct AccountRow: View {
             HStack(spacing: UsageColumns.headerGap) {
                 HStack(spacing: 6) {
                     Text(showsName ? state.account.displayName : state.account.provider.displayName)
-                        .font(.system(size: showsName ? 11 : 12, weight: .bold))
+                        .font(.system(size: showsName ? 12 : 13, weight: .semibold))
                         .lineLimit(1)
                         .help(state.account.displayName)
                     if showsName, let plan = state.snapshot?.planLabel {
                         Text(plan)
-                            .font(.system(size: 8.5))
+                            .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
-                            .background(Color.adaptive(0xEDEDED, 0x48484A), in: Capsule())
+                            .background(Color.primary.opacity(0.08), in: Capsule())
                     }
                 }
                 .frame(width: UsageColumns.label - UsageColumns.headerGap, alignment: .leading)
@@ -171,7 +159,7 @@ private struct AccountRow: View {
                         if let explanation = snapshot.missingResetExplanation(for: state.account.provider) {
                             ResetBalanceHelp(explanation: explanation)
                         } else if snapshot.resetInventoryKnown == true {
-                            Text("No resets left").font(.system(size: 9)).foregroundStyle(.secondary)
+                            Text("No resets left").font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                     } else {
                         ResetDetails(snapshot: snapshot, now: now)
@@ -183,7 +171,7 @@ private struct AccountRow: View {
                 } else if let snapshot = state.snapshot {
                     let age = Formatting.relativeAge(of: snapshot.fetchedAt, from: now)
                     Text(snapshot.isDesktopCache ? "cached \(age)" : "updated \(age)")
-                        .font(.system(size: 9))
+                        .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .fixedSize()
                 }
@@ -233,7 +221,7 @@ private struct ResetBalanceHelp: View {
                 Text("Reset count unknown")
                 Image(systemName: "info.circle")
             }
-            .font(.system(size: 9))
+            .font(.system(size: 10))
             .foregroundStyle(.secondary)
         }
         .buttonStyle(.plain)
@@ -266,8 +254,8 @@ struct ResetDetails: View {
                             .accessibilityLabel("Expires within 48 hours")
                     }
                 }
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Color.adaptive(0x9A5B00, 0xFFC66D))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color.adaptive(0x713F00, 0xFFDB94))
             }
             .buttonStyle(.plain)
             .help(grants.map(\.expiryDescription).joined(separator: "\n"))
@@ -303,7 +291,7 @@ struct ResetExpiryList: View {
                 }
                 if grant.expiresSoon(from: now) {
                     Label("Expires within 48 hours", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Color.adaptive(0x9A5B00, 0xFFC66D))
+                        .foregroundStyle(Color.adaptive(0x713F00, 0xFFDB94))
                 }
                 if grant.usableNow == false {
                     Text("Not currently usable").foregroundStyle(.secondary)
@@ -329,26 +317,26 @@ private struct GaugeRow: View {
 
             if let remaining = gauge.remainingPercent {
                 GeometryReader { proxy in
-                    Capsule().fill(Color.adaptive(0xD9D9D9, 0x535358))
+                    Capsule().fill(Color.primary.opacity(0.13))
                         .overlay(alignment: .leading) {
                             Capsule().fill(gauge.severity().meterColor)
                                 .frame(width: proxy.size.width * min(remaining, 100) / 100)
                         }
                 }
-                .frame(width: UsageColumns.meter, height: 10)
+                .frame(width: UsageColumns.meter, height: 7)
                 .accessibilityHidden(true)
             } else {
                 Color.clear.frame(width: UsageColumns.meter, height: 1)
             }
             Text(valueText)
-                .fontWeight(.bold)
-                .foregroundStyle(gauge.severity().valueColor)
+                .fontWeight(.semibold)
+                .foregroundStyle(gauge.remainingPercent == nil ? gauge.severity().valueColor : .primary)
                 .padding(.leading, 9)
                 .monospacedDigit()
                 .frame(width: gauge.remainingPercent == nil ? nil : UsageColumns.value, alignment: .leading)
             if let reset = gauge.resetsAt {
                 Text(Formatting.resetPhrase(to: reset, from: now))
-                    .font(.system(size: 9))
+                    .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -364,7 +352,7 @@ private struct GaugeRow: View {
                 Spacer(minLength: 0)
             }
         }
-        .font(.system(size: 10))
+        .font(.system(size: 11))
         .lineLimit(1)
         .minimumScaleFactor(0.85)
         .accessibilityElement(children: .combine)
