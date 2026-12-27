@@ -15,10 +15,11 @@ with tempfile.TemporaryDirectory(prefix="mileage-screenshots-") as scratch:
     shutil.copytree(ROOT / "Sources" / "MileageCore", package / "Sources" / "MileageCore")
 
     shutil.copytree(ROOT / "Sources" / "Mileage" / "Dividers", target / "Dividers")
+    shutil.copytree(ROOT / "Sources" / "Mileage" / "Brand", target / "Brand")
     shutil.copytree(Path(__file__).with_name("Controls"), target / "Controls")
 
     # Copy the actual views. The fixture store replaces credential discovery and polling.
-    views = [ROOT / "Sources" / "Mileage" / name for name in ("PopoverView.swift", "SeverityColor.swift")]
+    views = [ROOT / "Sources" / "Mileage" / name for name in ("PopoverView.swift", "SeverityColor.swift", "WindowStyle.swift", "MileageBrand.swift")]
     views.extend(sorted((ROOT / "Sources" / "Mileage" / "Accounts").glob("*.swift")))
     for path in views:
         shutil.copyfile(path, target / path.name)
@@ -33,7 +34,8 @@ let package = Package(
     targets: [
         .target(name: "MileageCore"),
         .executableTarget(name: "Screenshots", dependencies: ["MileageCore"],
-                          resources: [.process("Dividers"), .process("Controls")]),
+                          resources: [.process("Dividers"), .process("Controls"), .process("Brand")],
+                          swiftSettings: [.define("MILEAGE_OFFSCREEN")]),
     ]
 )
 ''')

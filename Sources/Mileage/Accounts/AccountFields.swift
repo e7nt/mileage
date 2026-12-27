@@ -17,14 +17,13 @@ extension View {
             .padding(.bottom, 27)
             .frame(width: 494)
             .frame(minHeight: 382, alignment: .topLeading)
-            .background(Color.adaptive(0xFFFFFF, 0x333335))
+            .presentationBackground(.regularMaterial)
     }
 
     func accountField(height: CGFloat = 32) -> some View {
-        textFieldStyle(.plain)
-            .padding(.horizontal, 12)
-            .frame(height: height)
-            .background(Color.adaptive(0xF4F4F5, 0x414144), in: RoundedRectangle(cornerRadius: 6))
+        textFieldStyle(.roundedBorder)
+            .controlSize(.large)
+            .frame(minHeight: height)
     }
 }
 
@@ -36,18 +35,20 @@ struct AccountFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Account name (optional)").padding(.bottom, 14)
+            Text("Account name (optional)").fontWeight(.medium).padding(.bottom, 8)
             TextField("Account name", text: $name, prompt: Text("Work"))
                 .accountField()
-                .padding(.bottom, 25)
-            Text("Menu bar key").padding(.bottom, 14)
-            HStack(spacing: 33) {
+                .padding(.bottom, 18)
+            Text("Menu bar key").fontWeight(.medium).padding(.bottom, 8)
+            HStack(spacing: 12) {
                 TextField("Menu bar key", text: $key, prompt: Text(defaultKey))
                     .accountField(height: 36)
                     .frame(width: 114)
                     .onChange(of: key) { _, value in key = Preferences.normalizedGlyph(value) }
                     .help("Use up to three characters. Leave blank for \(defaultKey).")
-                Text("Preview: \(key.isEmpty ? defaultKey : key) \(provider.usesAPIKey ? "$12" : "55%")")
+                Spacer()
+                Text("Example").font(.callout).foregroundStyle(.secondary)
+                MenuBarExample(values: "\(key.isEmpty ? defaultKey : key) \(provider.usesAPIKey ? "$12" : "55%")")
             }
         }
         .padding(.bottom, 21)

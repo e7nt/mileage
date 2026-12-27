@@ -115,6 +115,14 @@ those before sharing it. `--version` prints the bundle version without polling.
 Most tests use in-memory secrets and canned HTTP responses. The Keychain adapter
 suite uses disposable test items and skips itself when Keychain writes are unavailable.
 
+## App artwork
+
+The signed app uses `Resources/Mileage.icns` for Finder and Spotlight. The SwiftPM
+bundle holds the light and dark wordmarks, the template menu bar symbol and the
+setup icon in `Sources/Mileage/Brand`. Keep the monochrome symbol transparent
+so macOS can recolor it. Check the installed app as well as the SwiftPM build
+because their resource bundle locations differ.
+
 ## Update screenshots
 
 ```sh
@@ -126,8 +134,12 @@ It builds a temporary package, uses an in-memory credential store, and does not
 open the installed app or contact providers. It requires macOS and Swift.
 
 The light and dark previews show first-time setup and connected accounts.
-The screenshot tool supplies the title bar for offscreen captures. The app uses
-native macOS window controls.
+The screenshot tool supplies the title bar and a sample backdrop, and uses
+standard buttons because offscreen bitmaps cannot capture live Liquid Glass.
+For an on-device check, position the setup window over a colorful background.
+Check the full title bar, the provider list and the footer in both appearances.
+The usage popover uses the system backdrop. Its meters should stay aligned and
+its numbers should remain readable when the underlying window changes.
 
 ## Build a release
 

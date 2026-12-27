@@ -1,0 +1,20 @@
+<svg width="166" height="143" viewBox="0 0 166 143" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Mileage / Mark">
+<g id="Meter">
+<path id="Folded M" d="M17.3262 125.587L46.9175 17.3258L77.2305 116.926L124.144 17.3258L148.683 125.587" stroke-width="34.6435" stroke-linecap="round" stroke-linejoin="round" stroke="url(#paint0_linear_5_178)"/>
+<path id="Needle" d="M77.2305 116.926L124.144 17.3258" stroke-width="34.6435" stroke-linecap="round" stroke-linejoin="round" stroke="url(#paint1_linear_5_178)"/>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_5_178" x1="17.3262" y1="71.4563" x2="148.683" y2="71.4563" gradientUnits="userSpaceOnUse">
+<stop stop-color="#246AFF"/>
+<stop offset="0.4" stop-color="#244EED"/>
+<stop offset="0.72" stop-color="#11268E"/>
+<stop offset="1" stop-color="#2043E2"/>
+</linearGradient>
+<linearGradient id="paint1_linear_5_178" x1="100.687" y1="17.3258" x2="100.687" y2="116.926" gradientUnits="userSpaceOnUse">
+<stop stop-color="#07DABB"/>
+<stop offset="1" stop-color="#00B7B9"/>
+</linearGradient>
+</defs>
+</svg>

@@ -58,7 +58,7 @@ struct ProviderSheet: View {
             .frame(height: min(149, max(0, CGFloat(accounts.count * 39 - 7))))
             if !provider.localOnly {
                 Button("Add Account…") { adding = AddAccountFlow(provider: provider) }
-                    .buttonStyle(SetupButton(width: 140))
+                    .windowButton()
                     .padding(.top, 18)
             } else {
                 Text(provider == .antigravity
@@ -74,11 +74,11 @@ struct ProviderSheet: View {
             Spacer(minLength: 20)
             HStack {
                 Button("Remove…") { confirmRemoval = true }
-                    .buttonStyle(SetupButton())
+                    .windowButton()
                     .disabled(selected == nil)
                 Spacer()
                 Button("Done") { dismiss() }
-                    .buttonStyle(SetupButton(primary: true))
+                    .windowButton(primary: true)
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -133,8 +133,8 @@ struct ProviderSheet: View {
             .accessibilityLabel("Edit \(account.displayName)")
         }
         .padding(.horizontal, 12)
-        .background(active ? Color.adaptive(0xDCEBFF, 0x224971) : .adaptive(0xF4F4F5, 0x414144),
-                    in: RoundedRectangle(cornerRadius: 6))
+        .background(active ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05),
+                    in: RoundedRectangle(cornerRadius: 9))
     }
 
     private func remove() {
@@ -180,10 +180,10 @@ struct EditAccountSheet: View {
             HStack(spacing: 14) {
                 Spacer()
                 Button("Cancel", action: dismiss)
-                    .buttonStyle(SetupButton(width: 84))
+                    .windowButton()
                     .keyboardShortcut(.cancelAction)
                 Button("Save", action: save)
-                    .buttonStyle(SetupButton(primary: true))
+                    .windowButton(primary: true)
                     .keyboardShortcut(.defaultAction)
             }
         }

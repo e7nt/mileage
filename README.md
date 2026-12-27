@@ -1,4 +1,7 @@
-# mileage
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Sources/Mileage/Brand/Mileage-Reverse.svg">
+  <img src="Sources/Mileage/Brand/Mileage.svg" alt="Mileage" width="216">
+</picture>
 
 See how much of your AI coding quota is left, right from the macOS menu bar.
 
@@ -33,8 +36,8 @@ curl -fsSL https://mileage.e7nt.com/install.sh | sh
 ```
 
 The installer adds Mileage to Applications, creates a `mileage` command and opens
-it. **Look in the menu bar, not the Dock.** If you have no accounts yet, the menu-bar
-label is `mileage`. Reopen Mileage from Applications or Spotlight to find its controls.
+it. Look for the **M** icon in the menu bar beside your quota readings. Mileage
+has no Dock icon. Reopen it from Applications or Spotlight to find its controls.
 
 Current releases are ad-hoc signed and are not notarized. macOS may ask for
 Keychain access again after an update. DMG and Homebrew installation are planned
@@ -107,6 +110,7 @@ Choose a display mode in **Manage Accounts… → Menu Bar…**.
 | **Tightest limit** (default) | One number per provider |
 | **One per account** | Each account's tightest limit |
 | **Every window** | Every account and quota window |
+| **Icon only** | Just the M. Hover for remaining quotas or click for all accounts. |
 
 You can change each provider’s default letters here. To override them for one
 account, choose **Manage → Edit** and enter a menu bar key of up to three

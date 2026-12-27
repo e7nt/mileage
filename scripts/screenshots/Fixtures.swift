@@ -73,6 +73,14 @@ func sample(_ provider: ProviderID, name: String, key: String? = nil, source: Ac
 @MainActor
 func render<V: View>(_ view: V, to url: URL, width: CGFloat, dark: Bool = false) throws {
     let content = view
+        .background {
+            // Offscreen windows have no desktop to sample. Provide a neutral backdrop
+            // for the transparent views without capturing anything on the user's Mac.
+            LinearGradient(colors: dark ? [Color(red: 0.17, green: 0.21, blue: 0.29), Color(white: 0.15)]
+                                        : [Color(red: 0.89, green: 0.93, blue: 0.99), Color(white: 0.97)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16))
         .environment(\.colorScheme, dark ? .dark : .light)
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
@@ -120,10 +128,9 @@ let preferences = Preferences(defaults: UserDefaults(suiteName: "mileage-screens
 @MainActor
 func setup(_ store: UsageStore) -> some View {
     VStack(spacing: 0) {
-        Text("Mileage Setup")
-            .font(.system(size: 14))
+        Color.clear
             .frame(maxWidth: .infinity)
-            .frame(height: 47)
+            .frame(height: 32)
             .overlay(alignment: .leading) {
                 HStack(spacing: 8) {
                     ForEach(["Close", "Minimize", "Zoom"], id: \.self) { action in
@@ -134,24 +141,20 @@ func setup(_ store: UsageStore) -> some View {
                 }
                 .padding(.leading, 23)
             }
-        Divider()
         AccountsView(store: store, preferences: preferences)
     }
-    .background(Color.adaptive(0xF5F5F7, 0x252526))
-    .clipShape(RoundedRectangle(cornerRadius: 16))
 }
 
 for dark in [false, true] {
     let suffix = dark ? "-dark.png" : ".png"
-    try render(PopoverView(store: store, openAccounts: { _ in }).clipShape(RoundedRectangle(cornerRadius: 16)),
+    try render(PopoverView(store: store, openAccounts: { _ in }),
                to: output.appending(path: "usage" + suffix), width: 380, dark: dark)
     let setupStore = UsageStore()
     if dark { setupStore.states = store.states(for: .claude) }
     try render(setup(setupStore), to: output.appending(path: "accounts" + suffix), width: 746, dark: dark)
 }
 
-try render(ResetExpiryList(grants: [upcoming, later], now: now)
-               .background(Color.adaptive(0xFFFFFF, 0x2C2C2E)),
+try render(ResetExpiryList(grants: [upcoming, later], now: now),
            to: output.appending(path: "reset-expiry.png"), width: 303)
 
 let flow = AddAccountFlow(provider: .claude)
@@ -171,4 +174,7 @@ crowded.states = (1...16).map { sample(.claude, name: "Long account name number 
 let crowdedHost = NSHostingController(rootView: PopoverView(store: crowded, openAccounts: { _ in }))
 let crowdedSize = crowdedHost.view.fittingSize
 print("Long account list: \(crowdedSize)")
-precondition(crowdedSize.width == 380 && (500...610).contains(crowdedSize.height))
+// The wordmark and actions stay pinned around a scrollable 530-point body.
+precondition(crowdedSize.width == 380 && (580...640).contains(crowdedSize.height))
+precondition(MileageBrand.wordmark?.isValid == true && MileageBrand.reverse?.isValid == true)
+precondition(MileageBrand.appIcon?.isValid == true && MileageBrand.menuIcon?.isTemplate == true)

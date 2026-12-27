@@ -13,7 +13,7 @@ let package = Package(
         .executableTarget(
             name: "Mileage",
             dependencies: ["MileageCore"],
-            resources: [.process("Dividers")]
+            resources: [.process("Dividers"), .process("Brand")]
         ),
         .testTarget(
             name: "MileageCoreTests",

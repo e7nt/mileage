@@ -33,12 +33,12 @@ struct AddAccountSheet: View {
                     dismiss()
                 }
                 .disabled(flow.phase == .working)
-                .buttonStyle(SetupButton(width: 84))
+                .windowButton()
                 .keyboardShortcut(.cancelAction)
                 Button(actionTitle, action: submit)
                     .disabled(busy || (enteringCode && flow.pastedCode.isEmpty)
                               || (flow.provider.usesAPIKey && flow.apiKey.isEmpty))
-                    .buttonStyle(SetupButton(width: flow.provider == .grok ? 130 : 100, primary: true))
+                    .windowButton(primary: true)
                     .keyboardShortcut(.defaultAction)
             }
         }
